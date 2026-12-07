@@ -20,7 +20,7 @@
       <div class="hud-left">
         <div id="hearts" class="hearts" aria-label="Vida"></div>
         <div class="gear-row">
-          <span id="weapon-badge" class="badge">✊ Soco</span>
+          <button id="weapon-badge" class="badge badge-btn" type="button" title="Trocar arma (Q)">✊ Soco</button>
           <span id="key-badge" class="badge">🔑 0</span>
           <span id="lava-badge" class="badge hidden">🪣 Balde de Lava</span>
         </div>
@@ -34,7 +34,8 @@
           </div>
         </div>
       </div>
-      <div class="hud-right">
+      <div id="hud-right" class="hud-right">
+        <button id="btn-hud-restart" class="hud-icon-btn" type="button" title="Nova Run (R)" aria-label="Nova Run">↻</button>
         <canvas id="minimap" width="132" height="132"></canvas>
       </div>
     </header>
@@ -51,6 +52,7 @@
             <div><strong>Setas ou Mouse</strong> — Atacar (Soco / Estilingue)</div>
             <div><strong>Q</strong> — Trocar arma (quando tiver Estilingue)</div>
             <div><strong>R</strong> — Nova Run (mapa aleatório)</div>
+            <div><strong>Celular</strong> — Analógico esq. move, dir. mira/ataca (ou usa direção do jogador)</div>
           </div>
           <div class="menu-actions">
             <button id="btn-start" class="btn-primary">Começar Fuga</button>
@@ -71,6 +73,28 @@
 
       <div id="toast" class="toast hidden"></div>
     </main>
+
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Controles móveis">
+      <div class="stick-wrap">
+        <div id="stick-move" class="stick-base" role="slider" aria-label="Controle de movimento">
+          <div class="stick-knob"></div>
+        </div>
+        <span class="stick-label">MOVER</span>
+      </div>
+
+      <div class="touch-right-cluster">
+        <button id="btn-weapon" class="touch-weapon-btn" type="button" aria-label="Trocar arma">
+          <span id="btn-weapon-icon" class="touch-weapon-icon">✊</span>
+          <span id="btn-weapon-text" class="touch-weapon-text">Soco</span>
+        </button>
+        <div class="stick-wrap">
+          <div id="stick-aim" class="stick-base stick-base-aim" role="slider" aria-label="Controle de mira e ataque">
+            <div class="stick-knob stick-knob-aim">🎯</div>
+          </div>
+          <span class="stick-label">MIRA / ATACAR</span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>

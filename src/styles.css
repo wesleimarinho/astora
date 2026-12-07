@@ -11,9 +11,12 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 
 #app {
@@ -79,6 +82,20 @@ body {
   padding: 2px 8px;
   font-size: 13px;
   color: #f5dcb0;
+  font-family: inherit;
+}
+
+.badge-btn {
+  cursor: pointer;
+  transition: transform 0.08s, background 0.12s;
+}
+
+.badge-btn:hover {
+  background: #463c35;
+}
+
+.badge-btn:active {
+  transform: translate(1px, 1px);
 }
 
 .badge.hidden {
@@ -130,6 +147,33 @@ body {
   transition: width 0.1s linear;
 }
 
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #362e29;
+  color: #f5dcb0;
+  border: 2px solid #0b0908;
+  border-radius: 7px;
+  box-shadow: 2px 2px 0 #0b0908;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.hud-icon-btn:active {
+  transform: translate(1px, 1px);
+}
+
 #minimap {
   background: #14110f;
   border: 2px solid #0b0908;
@@ -151,6 +195,7 @@ body {
   border-radius: 8px 12px 6px 10px;
   box-shadow: 6px 6px 0 #0b0908;
   cursor: crosshair;
+  touch-action: none;
 }
 
 .overlay {
@@ -258,4 +303,283 @@ body {
 
 .toast.hidden {
   display: none;
+}
+
+/* Mobile Dual-Stick Controls */
+.touch-controls {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  gap: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-controls.hidden {
+  display: none;
+}
+
+.stick-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stick-base {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(54, 46, 41, 0.72) 0%, rgba(27, 23, 20, 0.86) 100%);
+  border: 3px solid #0b0908;
+  box-shadow: 4px 4px 0 rgba(11, 9, 8, 0.85), inset 0 0 0 2px rgba(245, 220, 176, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.stick-base.active {
+  border-color: #e59a38;
+  box-shadow: 4px 4px 0 rgba(11, 9, 8, 0.85), inset 0 0 12px rgba(229, 154, 56, 0.28);
+}
+
+.stick-base-aim.active {
+  border-color: #ff7b72;
+  box-shadow: 4px 4px 0 rgba(11, 9, 8, 0.85), inset 0 0 12px rgba(255, 123, 114, 0.28);
+}
+
+.stick-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #e59a38;
+  border: 3px solid #0b0908;
+  box-shadow: 2px 2px 0 #0b0908;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  transition: transform 0.04s linear;
+}
+
+.stick-knob-aim {
+  background: #d95b52;
+}
+
+.stick-label {
+  font-size: 11px;
+  letter-spacing: 0.7px;
+  color: rgba(243, 234, 216, 0.75);
+  font-weight: bold;
+  text-shadow: 1px 1px 0 #0b0908;
+}
+
+.touch-right-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.touch-weapon-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #362e29;
+  color: #f5dcb0;
+  border: 3px solid #0b0908;
+  border-radius: 10px 6px 10px 7px;
+  box-shadow: 3px 3px 0 #0b0908;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0.82;
+}
+
+.touch-weapon-btn.has-multiple {
+  background: #4b3b28;
+  border-color: #e59a38;
+  opacity: 1;
+}
+
+.touch-weapon-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.touch-weapon-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* Mobile Portrait & Small Screens */
+@media (max-width: 768px) {
+  body {
+    align-items: flex-start;
+  }
+
+  #app {
+    height: 100dvh;
+    padding: 6px;
+    gap: 6px;
+    justify-content: space-between;
+  }
+
+  .hud {
+    padding: 6px 10px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 #0b0908;
+  }
+
+  .hearts {
+    font-size: 18px;
+    gap: 4px;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+
+  .hud-center {
+    padding: 0 6px;
+  }
+
+  .room-title {
+    font-size: 14px;
+  }
+
+  .boss-bar-bg {
+    width: 140px;
+    height: 10px;
+  }
+
+  #minimap {
+    width: 68px;
+    height: 68px;
+  }
+
+  .hud-icon-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+
+  .sketch-card {
+    padding: 16px 18px;
+    max-height: 82dvh;
+    overflow-y: auto;
+  }
+
+  .sketch-card h1 {
+    font-size: 26px;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .controls-box {
+    font-size: 12px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+
+  .btn-primary, .btn-secondary {
+    font-size: 14px;
+    padding: 8px 14px;
+  }
+
+  .toast {
+    bottom: 10px;
+    font-size: 13px;
+    padding: 6px 12px;
+    max-width: 90%;
+    text-align: center;
+  }
+}
+
+/* Mobile Landscape / Short Viewport: overlay sticks on bottom corners */
+@media (max-height: 560px) and (pointer: coarse) {
+  body {
+    align-items: flex-start;
+  }
+
+  #app {
+    height: 100dvh;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .hud {
+    padding: 4px 10px;
+    border-width: 2px;
+  }
+
+  .hearts {
+    font-size: 16px;
+  }
+
+  .room-title {
+    font-size: 13px;
+  }
+
+  .boss-bar-bg {
+    width: 160px;
+    height: 9px;
+  }
+
+  #minimap {
+    width: 52px;
+    height: 52px;
+  }
+
+  .stage-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #game-canvas {
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 960 / 600;
+  }
+
+  .touch-controls {
+    position: fixed;
+    inset: auto 0 6px 0;
+    padding: 0 14px calc(4px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .stick-wrap,
+  .touch-weapon-btn {
+    pointer-events: auto;
+    opacity: 0.78;
+  }
+
+  .stick-base {
+    width: 104px;
+    height: 104px;
+  }
+
+  .stick-knob {
+    width: 44px;
+    height: 44px;
+  }
 }

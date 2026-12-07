@@ -42,6 +42,14 @@ export class GameEngine {
 
     this.keys = new Set();
     this.mouse = { down: false, x: ROOM_W / 2, y: ROOM_H / 2 };
+    this.touchInput = {
+      moveX: 0,
+      moveY: 0,
+      aimActive: false,
+      aimX: 0,
+      aimY: 0,
+      aimUsingStick: false
+    };
     this.running = false;
     this.ended = false;
     this.lastTime = 0;
@@ -51,26 +59,54 @@ export class GameEngine {
     this._bindInputs();
   }
 
+  setTouchMove(x, y) {
+    this.touchInput.moveX = x;
+    this.touchInput.moveY = y;
+  }
+
+  setTouchAim(active, x = 0, y = 0, usingStick = false) {
+    this.touchInput.aimActive = active;
+    this.touchInput.aimX = x;
+    this.touchInput.aimY = y;
+    this.touchInput.aimUsingStick = usingStick;
+  }
+
+  cycleWeapon() {
+    if (!this.running || this.ended || !this.state) return;
+    const p = this.state.player;
+    const unlocked = ['punch'];
+    if (p.hasSlingshot) unlocked.push('slingshot');
+    if (p.hasBoleadeira) unlocked.push('boleadeira');
+    if (unlocked.length <= 1) {
+      this.ui.showToast('Você só tem o Soco ainda!');
+      return;
+    }
+    const nextIdx = (unlocked.indexOf(p.weapon) + 1) % unlocked.length;
+    p.weapon = unlocked[nextIdx];
+    this._syncHud();
+    const names = {
+      punch: 'Arma: Soco',
+      slingshot: 'Arma: Estilingue',
+      boleadeira: 'Arma: Boleadeira'
+    };
+    this.ui.showToast(names[p.weapon]);
+  }
+
+  _hasArrowAim() {
+    return (
+      this.keys.has('ArrowUp') ||
+      this.keys.has('ArrowDown') ||
+      this.keys.has('ArrowLeft') ||
+      this.keys.has('ArrowRight')
+    );
+  }
+
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
       this.keys.add(code);
       if (code === 'KeyQ' && this.running && !this.ended) {
-        const p = this.state.player;
-        const unlocked = ['punch'];
-        if (p.hasSlingshot) unlocked.push('slingshot');
-        if (p.hasBoleadeira) unlocked.push('boleadeira');
-        if (unlocked.length > 1) {
-          const nextIdx = (unlocked.indexOf(p.weapon) + 1) % unlocked.length;
-          p.weapon = unlocked[nextIdx];
-          this._syncHud();
-          const names = {
-            punch: 'Arma: Soco',
-            slingshot: 'Arma: Estilingue',
-            boleadeira: 'Arma: Boleadeira'
-          };
-          this.ui.showToast(names[p.weapon]);
-        }
+        this.cycleWeapon();
       }
       if (code === 'KeyR' && (this.running || this.ended)) {
         this.startNewRun();
@@ -81,17 +117,29 @@ export class GameEngine {
       this.keys.delete(e.code);
     });
 
-    this.canvas.addEventListener('mousemove', (e) => {
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
       const rect = this.canvas.getBoundingClientRect();
       this.mouse.x = ((e.clientX - rect.left) / rect.width) * ROOM_W;
       this.mouse.y = ((e.clientY - rect.top) / rect.height) * ROOM_H;
     });
 
-    this.canvas.addEventListener('mousedown', (e) => {
-      if (e.button === 0) this.mouse.down = true;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (e.button === 0) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.mouse.x = ((e.clientX - rect.left) / rect.width) * ROOM_W;
+        this.mouse.y = ((e.clientY - rect.top) / rect.height) * ROOM_H;
+        this.mouse.down = true;
+      }
     });
-    window.addEventListener('mouseup', (e) => {
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') return;
       if (e.button === 0) this.mouse.down = false;
+    });
+    window.addEventListener('pointercancel', (e) => {
+      if (e.pointerType === 'touch') return;
+      this.mouse.down = false;
     });
   }
 
@@ -120,6 +168,9 @@ export class GameEngine {
 
     this.running = true;
     this.ended = false;
+    this.mouse.down = false;
+    this.setTouchMove(0, 0);
+    this.setTouchAim(false, 0, 0, false);
     this.ui.hideOverlays();
     this.ui.showHud();
     this._syncHud();
@@ -305,21 +356,31 @@ export class GameEngine {
     this.state.shake = Math.max(0, this.state.shake - dt * 28);
     this._lockToastCooldown = Math.max(0, this._lockToastCooldown - dt);
 
-    // 1. Player movement
-    let mx = 0;
-    let my = 0;
+    // 1. Player movement (WASD + Touch joystick)
+    let mx = this.touchInput.moveX;
+    let my = this.touchInput.moveY;
     if (this.keys.has('KeyW')) my -= 1;
     if (this.keys.has('KeyS')) my += 1;
     if (this.keys.has('KeyA')) mx -= 1;
     if (this.keys.has('KeyD')) mx += 1;
 
-    if (mx !== 0 || my !== 0) {
-      const len = Math.hypot(mx, my);
-      mx /= len;
-      my /= len;
+    const moveLen = Math.hypot(mx, my);
+    if (moveLen > 0.01) {
+      if (moveLen > 1) {
+        mx /= moveLen;
+        my /= moveLen;
+      }
+      const normX = mx / (moveLen > 1 ? 1 : moveLen);
+      const normY = my / (moveLen > 1 ? 1 : moveLen);
       player.moving = true;
       if (Math.abs(mx) > Math.abs(my)) player.facing = mx < 0 ? 'left' : 'right';
       else player.facing = my < 0 ? 'up' : 'down';
+
+      // Default aim follows player's movement direction when aim stick/arrows/mouse aren't active
+      if (!this.touchInput.aimActive && !this.mouse.down && !this._hasArrowAim()) {
+        player.aimX = normX;
+        player.aimY = normY;
+      }
     } else {
       player.moving = false;
     }
@@ -366,7 +427,7 @@ export class GameEngine {
     player.attackAnimTimer = Math.max(0, player.attackAnimTimer - dt);
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
 
-    // 2. Player attack (Arrow keys or Mouse)
+    // 2. Player attack (Arrow keys, Touch aim stick, or Mouse)
     let ax = 0;
     let ay = 0;
     if (this.keys.has('ArrowUp')) ay -= 1;
@@ -375,17 +436,27 @@ export class GameEngine {
     if (this.keys.has('ArrowRight')) ax += 1;
 
     let wantsAttack = ax !== 0 || ay !== 0;
-    if (!wantsAttack && this.mouse.down) {
+    if (wantsAttack) {
+      const d = Math.hypot(ax, ay) || 1;
+      ax /= d;
+      ay /= d;
+    } else if (this.touchInput.aimActive) {
+      wantsAttack = true;
+      if (this.touchInput.aimUsingStick) {
+        ax = this.touchInput.aimX;
+        ay = this.touchInput.aimY;
+      } else {
+        // Aim stick touched without directional drag: attack in player's direction
+        ax = player.aimX;
+        ay = player.aimY;
+      }
+    } else if (this.mouse.down) {
       const dx = this.mouse.x - player.x;
       const dy = this.mouse.y - player.y;
       const d = Math.hypot(dx, dy) || 1;
       ax = dx / d;
       ay = dy / d;
       wantsAttack = true;
-    } else if (wantsAttack) {
-      const d = Math.hypot(ax, ay) || 1;
-      ax /= d;
-      ay /= d;
     }
 
     if (wantsAttack && player.attackCd <= 0) {

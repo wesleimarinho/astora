@@ -615,6 +615,29 @@ export function renderGame(ctx, state, sprites) {
       ctx.stroke();
       ctx.restore();
     }
+
+    // Subtle aim direction chevron
+    const aimLen = Math.hypot(player.aimX, player.aimY);
+    if (aimLen > 0.1) {
+      const ux = player.aimX / aimLen;
+      const uy = player.aimY / aimLen;
+      const ang = Math.atan2(uy, ux);
+      ctx.save();
+      ctx.translate(player.x + ux * 32, player.y + uy * 32);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(246, 196, 83, 0.72)';
+      ctx.strokeStyle = 'rgba(11, 9, 8, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-4, -5);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-4, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Projectiles

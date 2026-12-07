@@ -16,22 +16,42 @@ const overlayEnd = document.getElementById('overlay-end');
 const endTitle = document.getElementById('end-title');
 const endDesc = document.getElementById('end-desc');
 const toastEl = document.getElementById('toast');
+const touchControlsEl = document.getElementById('touch-controls');
+const stickMoveEl = document.getElementById('stick-move');
+const stickAimEl = document.getElementById('stick-aim');
+const btnWeapon = document.getElementById('btn-weapon');
+const btnWeaponIcon = document.getElementById('btn-weapon-icon');
+const btnWeaponText = document.getElementById('btn-weapon-text');
+const btnHudRestart = document.getElementById('btn-hud-restart');
 
 let toastTimer = null;
+let isTouchDevice =
+  window.matchMedia('(pointer: coarse)').matches ||
+  'ontouchstart' in window ||
+  navigator.maxTouchPoints > 0;
+
+function syncTouchVisibility() {
+  if (!touchControlsEl) return;
+  const shouldShow = isTouchDevice && engine.running && !engine.ended;
+  touchControlsEl.classList.toggle('hidden', !shouldShow);
+}
 
 const ui = {
   showHud() {
     hudEl.classList.remove('hidden');
+    syncTouchVisibility();
   },
   hideOverlays() {
     overlayMenu.classList.add('hidden');
     overlayEnd.classList.add('hidden');
+    syncTouchVisibility();
   },
   showEnd(title, desc, won) {
     endTitle.textContent = title;
     endTitle.style.color = won ? '#8ce99a' : '#ff7b72';
     endDesc.textContent = desc;
     overlayEnd.classList.remove('hidden');
+    syncTouchVisibility();
   },
   showToast(msg) {
     toastEl.textContent = msg;
@@ -55,6 +75,17 @@ const ui = {
         : player.weapon === 'slingshot'
           ? '🪃 Estilingue (Q)'
           : '✊ Soco';
+
+    if (btnWeaponIcon && btnWeaponText) {
+      const iconMap = { punch: '✊', slingshot: '🪃', boleadeira: '🪢' };
+      const nameMap = { punch: 'Soco', slingshot: 'Estilingue', boleadeira: 'Boleadeira' };
+      btnWeaponIcon.textContent = iconMap[player.weapon] || '✊';
+      btnWeaponText.textContent = nameMap[player.weapon] || 'Soco';
+      const unlockedCount =
+        1 + (player.hasSlingshot ? 1 : 0) + (player.hasBoleadeira ? 1 : 0);
+      btnWeapon.classList.toggle('has-multiple', unlockedCount > 1);
+    }
+
     keyBadge.textContent = `🔑 ${player.keys || 0}`;
     lavaBadge.classList.toggle('hidden', !player.hasLavaBucket);
     roomTitle.textContent = `Fase ${floor} • ${room.title}`;
@@ -86,4 +117,117 @@ document.getElementById('btn-start').addEventListener('click', () => {
 
 document.getElementById('btn-restart').addEventListener('click', () => {
   engine.startNewRun();
+});
+
+btnHudRestart.addEventListener('click', () => {
+  engine.startNewRun();
+});
+
+weaponBadge.addEventListener('click', () => {
+  engine.cycleWeapon();
+});
+
+btnWeapon.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  engine.cycleWeapon();
+});
+
+window.addEventListener(
+  'touchstart',
+  () => {
+    if (!isTouchDevice) {
+      isTouchDevice = true;
+      syncTouchVisibility();
+    }
+  },
+  { passive: true, once: true }
+);
+
+function bindVirtualStick(stickEl, { deadzone = 0.16, onUpdate }) {
+  const knobEl = stickEl.querySelector('.stick-knob');
+  let activePointerId = null;
+
+  const resetStick = () => {
+    activePointerId = null;
+    stickEl.classList.remove('active');
+    if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
+    onUpdate(false, 0, 0, 0, false);
+  };
+
+  const handleMove = (clientX, clientY) => {
+    const rect = stickEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxRadius = Math.max(24, rect.width * 0.34);
+
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clampedDist = Math.min(dist, maxRadius);
+    const ux = dist > 0.001 ? dx / dist : 0;
+    const uy = dist > 0.001 ? dy / dist : 0;
+
+    if (knobEl) {
+      knobEl.style.transform = `translate(${(ux * clampedDist).toFixed(1)}px, ${(uy * clampedDist).toFixed(1)}px)`;
+    }
+
+    const mag = clampedDist / maxRadius;
+    const pastDeadzone = mag > deadzone;
+    const scaledMag = pastDeadzone ? (mag - deadzone) / (1 - deadzone) : 0;
+    onUpdate(true, ux, uy, scaledMag, pastDeadzone);
+  };
+
+  stickEl.addEventListener('pointerdown', (e) => {
+    if (activePointerId !== null) return;
+    e.preventDefault();
+    activePointerId = e.pointerId;
+    stickEl.classList.add('active');
+    try {
+      stickEl.setPointerCapture(e.pointerId);
+    } catch (_) {
+      // Ignore if pointer capture is unavailable
+    }
+    handleMove(e.clientX, e.clientY);
+  });
+
+  stickEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activePointerId) return;
+    e.preventDefault();
+    handleMove(e.clientX, e.clientY);
+  });
+
+  const endHandler = (e) => {
+    if (e.pointerId !== activePointerId) return;
+    e.preventDefault();
+    resetStick();
+  };
+
+  stickEl.addEventListener('pointerup', endHandler);
+  stickEl.addEventListener('pointercancel', endHandler);
+  stickEl.addEventListener('lostpointercapture', () => {
+    if (activePointerId !== null) resetStick();
+  });
+}
+
+bindVirtualStick(stickMoveEl, {
+  deadzone: 0.16,
+  onUpdate: (active, ux, uy, mag, pastDeadzone) => {
+    if (!active || !pastDeadzone) {
+      engine.setTouchMove(0, 0);
+    } else {
+      engine.setTouchMove(ux * mag, uy * mag);
+    }
+  }
+});
+
+bindVirtualStick(stickAimEl, {
+  deadzone: 0.2,
+  onUpdate: (active, ux, uy, _mag, pastDeadzone) => {
+    if (!active) {
+      engine.setTouchAim(false, 0, 0, false);
+    } else {
+      engine.setTouchAim(true, ux, uy, pastDeadzone);
+    }
+  }
 });
