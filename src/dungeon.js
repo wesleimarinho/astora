@@ -202,7 +202,7 @@ export function generateDungeon(floor = 1) {
   });
 
   const treasureRooms = candidates.slice(0, Math.min(2, candidates.length));
-  const weaponPool = shuffle(['slingshot', 'boleadeira', 'lava_bucket', 'baby_fly', 'albino_caterpillar']);
+  const weaponPool = shuffle(['slingshot', 'boleadeira', 'boomerang', 'laser', 'lava_bucket', 'baby_fly', 'albino_caterpillar']);
   const luckyItems = shuffle([
     weaponPool[0],
     Math.random() < 0.75 ? weaponPool[1] : Math.random() < 0.65 ? 'max_heart' : 'heart'

@@ -13,9 +13,11 @@ export function createPlayer(x, y, id = 1) {
     facing: 'down', // 'down' | 'up' | 'left' | 'right'
     aimX: 0,
     aimY: 1,
-    weapon: 'punch', // 'punch' | 'slingshot' | 'boleadeira'
+    weapon: 'punch', // 'punch' | 'slingshot' | 'boleadeira' | 'boomerang' | 'laser'
     hasSlingshot: false,
     hasBoleadeira: false,
+    hasBoomerang: false,
+    hasLaser: false,
     hasLavaBucket: false,
     hasBabyFly: false,
     hasAlbinoCaterpillar: false,
@@ -122,7 +124,7 @@ export function createPoisonPool(x, y) {
   return {
     x,
     y,
-    radius: 24,
+    radius: 36,
     life: 6.0,
     maxLife: 6.0,
     phase: Math.random() * Math.PI * 2
@@ -144,7 +146,7 @@ export function createSummon(kind, x, y, ownerId = 1) {
     attackInterval: 1.0,
     attackCd: 0,
     biteTimer: 0,
-    trailDistAcc: 0,
+    poisonSpawnTimer: 0,
     animTime: Math.random() * 2,
     facingLeft: false
   };

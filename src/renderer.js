@@ -496,7 +496,7 @@ function drawCustomEnemy(ctx, e) {
 }
 
 export function renderGame(ctx, state, sprites) {
-  const { room, enemies, summons = [], projectiles, lavaPools, poisonPools = [], particles, floatTexts, shake, floor } = state;
+  const { room, enemies, summons = [], projectiles, lasers = [], lavaPools, poisonPools = [], particles, floatTexts, shake, floor } = state;
   const players = state.players || (state.player ? [state.player] : []);
   const isCoop = players.length > 1;
 
@@ -684,7 +684,7 @@ export function renderGame(ctx, state, sprites) {
     ctx.textAlign = 'center';
     ctx.font = 'bold 28px sans-serif';
     if (p.kind === 'slingshot') {
-      ctx.fillText('🪃', 0, 8);
+      ctx.fillText('🏹', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#ffd56b';
       ctx.fillText('Estilingue', 0, -24);
@@ -693,6 +693,16 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#8ce99a';
       ctx.fillText('Boleadeira', 0, -24);
+    } else if (p.kind === 'boomerang') {
+      ctx.fillText('🪃', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#f59f00';
+      ctx.fillText('Bumerangue', 0, -24);
+    } else if (p.kind === 'laser') {
+      ctx.fillText('⚡', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillText('Laser', 0, -24);
     } else if (p.kind === 'lava_bucket') {
       ctx.fillText('🪣', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
@@ -1065,6 +1075,15 @@ export function renderGame(ctx, state, sprites) {
       ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (pr.kind === 'boomerang') {
+      ctx.fillStyle = '#e69b3a';
+      ctx.beginPath();
+      ctx.moveTo(-10, -8);
+      ctx.quadraticCurveTo(8, -10, 11, 8);
+      ctx.quadraticCurveTo(2, -1, -10, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (pr.kind === 'bone') {
       ctx.fillStyle = '#efe6d5';
       ctx.fillRect(-8, -3, 16, 6);
@@ -1116,6 +1135,37 @@ export function renderGame(ctx, state, sprites) {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Laser beams
+  for (const l of lasers) {
+    const alpha = Math.max(0, l.life / l.maxLife);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.strokeStyle = '#ff2a55';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.moveTo(l.x1, l.y1);
+    ctx.lineTo(l.x2, l.y2);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = '#ff6b8b';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(l.x1, l.y1);
+    ctx.lineTo(l.x2, l.y2);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(l.x1, l.y1);
+    ctx.lineTo(l.x2, l.y2);
+    ctx.stroke();
     ctx.restore();
   }
 

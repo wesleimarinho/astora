@@ -38,6 +38,24 @@ function vectorToDir8(vx, vy) {
   return DIR8[((oct % 8) + 8) % 8];
 }
 
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const lenSq = vx * vx + vy * vy || 1;
+  const t = clamp(((px - x1) * vx + (py - y1) * vy) / lenSq, 0, 1);
+  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
+}
+
+function rayToRoomBounds(x, y, dx, dy) {
+  let tMax = 2000;
+  if (dx > 1e-6) tMax = Math.min(tMax, (ROOM_W - WALL_T - x) / dx);
+  else if (dx < -1e-6) tMax = Math.min(tMax, (WALL_T - x) / dx);
+  if (dy > 1e-6) tMax = Math.min(tMax, (ROOM_H - WALL_T - y) / dy);
+  else if (dy < -1e-6) tMax = Math.min(tMax, (WALL_T - y) / dy);
+  tMax = Math.max(0, tMax);
+  return { x: x + dx * tMax, y: y + dy * tMax };
+}
+
 export class GameEngine {
   constructor(canvas, minimapCanvas, sprites, ui) {
     this.canvas = canvas;
@@ -85,6 +103,8 @@ export class GameEngine {
     const unlocked = ['punch'];
     if (p.hasSlingshot) unlocked.push('slingshot');
     if (p.hasBoleadeira) unlocked.push('boleadeira');
+    if (p.hasBoomerang) unlocked.push('boomerang');
+    if (p.hasLaser) unlocked.push('laser');
     if (unlocked.length <= 1) {
       this.ui.showToast(`${this.state.players.length > 1 ? `${p.label}: ` : ''}Você só tem o Soco ainda!`);
       return;
@@ -95,7 +115,9 @@ export class GameEngine {
     const names = {
       punch: 'Arma: Soco',
       slingshot: 'Arma: Estilingue',
-      boleadeira: 'Arma: Boleadeira'
+      boleadeira: 'Arma: Boleadeira',
+      boomerang: 'Arma: Bumerangue',
+      laser: 'Arma: Laser'
     };
     const prefix = this.state.players.length > 1 ? `${p.label} • ` : '';
     this.ui.showToast(prefix + names[p.weapon]);
@@ -217,6 +239,7 @@ export class GameEngine {
       enemies: [],
       summons: [],
       projectiles: [],
+      lasers: [],
       lavaPools: [],
       poisonPools: [],
       particles: [],
@@ -250,6 +273,7 @@ export class GameEngine {
     this.state.room = startRoom;
     this.state.enemies = [];
     this.state.projectiles = [];
+    this.state.lasers = [];
     this.state.lavaPools = [];
     this.state.poisonPools = [];
     this.state.particles = [];
@@ -359,6 +383,7 @@ export class GameEngine {
     nextRoom.visited = true;
     this.state.room = nextRoom;
     this.state.projectiles = [];
+    this.state.lasers = [];
     this.state.lavaPools = [];
     this.state.poisonPools = [];
     this.state.particles = [];
@@ -471,10 +496,10 @@ export class GameEngine {
           s.x = clamp(s.x + s.vx * dt, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
           s.y = clamp(s.y + s.vy * dt, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
 
-          s.trailDistAcc = (s.trailDistAcc || 0) + Math.hypot(s.x - prevX, s.y - prevY);
-          if (s.trailDistAcc >= 36) {
-            s.trailDistAcc = 0;
-            poisonPools.push(createPoisonPool(prevX, prevY));
+          s.poisonSpawnTimer = (s.poisonSpawnTimer || 0) + dt;
+          if (s.poisonSpawnTimer >= 1.5) {
+            s.poisonSpawnTimer -= 1.5;
+            poisonPools.push(createPoisonPool(s.x, s.y));
           }
         }
         continue;
@@ -670,7 +695,7 @@ export class GameEngine {
     p.aimX = ax;
     p.aimY = ay;
     if (p.weapon === 'boleadeira' && p.hasBoleadeira) {
-      p.attackCd = 0.42;
+      p.attackCd = 0.72;
       p.attackAnimTimer = 0.24;
       p.attackAnimKind = 'slingshot';
       sfx.slingshot();
@@ -690,6 +715,42 @@ export class GameEngine {
             life: 1.05
           })
         );
+      }
+    } else if (p.weapon === 'boomerang' && p.hasBoomerang) {
+      p.attackCd = 0.52;
+      p.attackAnimTimer = 0.24;
+      p.attackAnimKind = 'slingshot';
+      sfx.boomerang();
+      const b = createProjectile({
+        x: p.x + ax * 20,
+        y: p.y + ay * 20,
+        vx: ax * 540,
+        vy: ay * 540,
+        radius: 13,
+        damage: 2,
+        fromPlayer: true,
+        kind: 'boomerang',
+        life: 3.2
+      });
+      b.ownerId = p.id;
+      b.outTimer = 0.42;
+      b.returning = false;
+      b.hitEnemies = new Set();
+      projectiles.push(b);
+    } else if (p.weapon === 'laser' && p.hasLaser) {
+      p.attackCd = 0.34;
+      p.attackAnimTimer = 0.2;
+      p.attackAnimKind = 'slingshot';
+      sfx.laser();
+      const x1 = p.x + ax * 18;
+      const y1 = p.y + ay * 18;
+      const end = rayToRoomBounds(x1, y1, ax, ay);
+      this.state.lasers.push({ x1, y1, x2: end.x, y2: end.y, life: 0.16, maxLife: 0.16 });
+      for (const e of enemies) {
+        if (e.hp > 0 && pointToSegmentDist(e.x, e.y, x1, y1, end.x, end.y) <= e.radius + 8) {
+          this._damageEnemy(e, 1.5, ax * 90, ay * 90);
+          this._spawnParticles(e.x, e.y, '#ff4d6d', 4);
+        }
       }
     } else if (p.weapon === 'slingshot' && p.hasSlingshot) {
       p.attackCd = 0.28;
@@ -858,6 +919,26 @@ export class GameEngine {
           players.length > 1
             ? 'Vocês acharam a BOLEADEIRA! Atira 3 pedras! (Q / 5)'
             : 'Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)'
+        );
+      } else if (pk.kind === 'boomerang') {
+        for (const p of players) {
+          p.hasBoomerang = true;
+          if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'boomerang';
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam o BUMERANGUE! Ele vai e volta! (Q / 5)'
+            : 'Você achou o BUMERANGUE! Ele vai e volta! (Q para trocar)'
+        );
+      } else if (pk.kind === 'laser') {
+        for (const p of players) {
+          p.hasLaser = true;
+          if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'laser';
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam o LASER! Atravessa tudo! (Q / 5)'
+            : 'Você achou o LASER! Atravessa tudo! (Q para trocar)'
         );
       } else if (pk.kind === 'lava_bucket') {
         for (const p of players) {
@@ -1407,6 +1488,59 @@ export class GameEngine {
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
       pr.life -= dt;
+
+      if (pr.kind === 'boomerang') {
+        pr.rot += dt * 18;
+        if (!pr.returning) {
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.outTimer -= dt;
+          const hitBound =
+            pr.x < WALL_T ||
+            pr.x > ROOM_W - WALL_T ||
+            pr.y < WALL_T ||
+            pr.y > ROOM_H - WALL_T ||
+            room.obstacles.some((ob) => circleRectCollide(pr.x, pr.y, pr.radius, ob));
+          if (pr.outTimer <= 0 || hitBound) {
+            pr.x = clamp(pr.x, WALL_T, ROOM_W - WALL_T);
+            pr.y = clamp(pr.y, WALL_T, ROOM_H - WALL_T);
+            pr.returning = true;
+            pr.hitEnemies.clear();
+          }
+        } else {
+          const owner = players.find((pl) => pl.id === pr.ownerId && !pl.dead);
+          if (!owner || pr.life <= 0) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+          const dx = owner.x - pr.x;
+          const dy = owner.y - pr.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          pr.vx = (dx / dist) * 560;
+          pr.vy = (dy / dist) * 560;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          if (dist <= owner.radius + pr.radius + 6) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (pr.life <= 0) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        for (const e of enemies) {
+          if (!pr.hitEnemies.has(e) && Math.hypot(pr.x - e.x, pr.y - e.y) < pr.radius + e.radius) {
+            pr.hitEnemies.add(e);
+            const sp = Math.hypot(pr.vx, pr.vy) || 1;
+            this._damageEnemy(e, pr.damage, (pr.vx / sp) * 140, (pr.vy / sp) * 140);
+          }
+        }
+        continue;
+      }
+
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.rot += dt * 10;
@@ -1443,6 +1577,13 @@ export class GameEngine {
           }
         }
       }
+    }
+
+    // 6.5. Laser beams
+    const lasers = this.state.lasers || [];
+    for (let i = lasers.length - 1; i >= 0; i--) {
+      lasers[i].life -= dt;
+      if (lasers[i].life <= 0) lasers.splice(i, 1);
     }
 
     // 7. Particles & float texts

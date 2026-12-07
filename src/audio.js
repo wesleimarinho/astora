@@ -31,6 +31,8 @@ function tone(freq, endFreq, duration, type = 'square', gainVal = 0.08) {
 export const sfx = {
   punch: () => tone(160, 55, 0.11, 'triangle', 0.14),
   slingshot: () => tone(420, 180, 0.12, 'sawtooth', 0.08),
+  boomerang: () => tone(340, 520, 0.11, 'triangle', 0.08),
+  laser: () => tone(920, 240, 0.14, 'sawtooth', 0.08),
   hit: () => tone(240, 90, 0.09, 'square', 0.07),
   hurt: () => tone(150, 60, 0.22, 'sawtooth', 0.12),
   pickup: () => {
