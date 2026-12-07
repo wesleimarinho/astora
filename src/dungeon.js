@@ -185,7 +185,7 @@ export function generateDungeon(floor = 1) {
     { kind: 'boss_caterpillar', title: 'Toca da Lagarta Gigante', floorTint: '#242e1e' },
     { kind: 'boss_poop', title: 'Fossa da Merda Gigante', floorTint: '#2d2417' }
   ];
-  const bossSpec = bossStages[(floor - 1) % bossStages.length];
+  const bossSpec = bossStages[Math.floor(Math.random() * bossStages.length)];
   bossRoom.type = 'boss';
   bossRoom.title = bossSpec.title;
   bossRoom.floorTint = bossSpec.floorTint;
@@ -202,20 +202,11 @@ export function generateDungeon(floor = 1) {
   });
 
   const treasureRooms = candidates.slice(0, Math.min(2, candidates.length));
-  const luckyItems =
-    floor === 1
-      ? shuffle([
-          Math.random() < 0.8 ? 'slingshot' : 'heart',
-          Math.random() < 0.75 ? 'lava_bucket' : 'heart'
-        ])
-      : floor === 2
-        ? shuffle(['boleadeira', Math.random() < 0.7 ? 'max_heart' : 'heart'])
-        : floor === 3
-          ? shuffle(['baby_fly', Math.random() < 0.7 ? 'max_heart' : 'heart'])
-          : shuffle([
-              Math.random() < 0.7 ? 'max_heart' : 'heart',
-              Math.random() < 0.5 ? 'lava_bucket' : 'max_heart'
-            ]);
+  const weaponPool = shuffle(['slingshot', 'boleadeira', 'lava_bucket', 'baby_fly']);
+  const luckyItems = shuffle([
+    weaponPool[0],
+    Math.random() < 0.75 ? weaponPool[1] : Math.random() < 0.65 ? 'max_heart' : 'heart'
+  ]);
 
   treasureRooms.forEach((tr, idx) => {
     tr.type = 'treasure';

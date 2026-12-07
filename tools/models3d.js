@@ -106,6 +106,22 @@ export const ENTITY_SPECS = {
     fps: 9,
     orthoHalfSize: 2.35,
     animations: ['idle', 'move', ...DIR8_MOVE, 'attack', 'dash']
+  },
+  boss_poop: {
+    id: 'boss_poop',
+    label: 'Giant Coiled Poop Boss',
+    frameSize: 144,
+    fps: 9,
+    orthoHalfSize: 2.35,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack', 'dash']
+  },
+  baby_fly: {
+    id: 'baby_fly',
+    label: 'Baby Fly Summon',
+    frameSize: 80,
+    fps: 12,
+    orthoHalfSize: 1.2,
+    animations: ['idle', 'fly', ...DIR8_FLY, 'attack']
   }
 };
 
@@ -1402,6 +1418,146 @@ function buildBossCaterpillarRig() {
   return rig;
 }
 
+function buildBossPoopRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, -0.45, 0);
+
+  // Stacked coiled tiers (bottom to top)
+  const coilSpecs = [
+    { y: 0.0, r: 0.92, tube: 0.36, color: 0x5c3a1e, seed: 1201 },
+    { y: 0.42, r: 0.7, tube: 0.32, color: 0x6b4423, seed: 1202 },
+    { y: 0.8, r: 0.48, tube: 0.27, color: 0x754b27, seed: 1203 },
+    { y: 1.12, r: 0.28, tube: 0.21, color: 0x7d522d, seed: 1204 }
+  ];
+  const coils = {};
+  coilSpecs.forEach((c, idx) => {
+    const pivot = makePivot(bodyRoot, 0, c.y, 0);
+    addSketchyMesh(pivot, new THREE.TorusGeometry(c.r, c.tube, 8, 16), c.color, 0.06, 0.02, {
+      seed: c.seed,
+      rotation: [Math.PI / 2, 0, 0]
+    });
+    // Core fill so there is no hollow gap inside the torus
+    addSketchyMesh(pivot, new THREE.SphereGeometry(c.r * 0.78, 8, 7), c.color, 0.04, 0.015, {
+      seed: c.seed + 10,
+      scale: [1, 0.55, 1]
+    });
+    coils[`coil${idx}`] = pivot;
+  });
+
+  // Curled swirl peak at the top
+  const peakPivot = makePivot(bodyRoot, 0, 1.38, 0);
+  addSketchyMesh(peakPivot, new THREE.ConeGeometry(0.24, 0.48, 8), 0x7d522d, 0.045, 0.015, {
+    seed: 1220,
+    position: [0.06, 0.16, 0],
+    rotation: [0.15, 0, -0.35]
+  });
+
+  // Corn specks embedded in the coils
+  for (const [idx, pos] of [
+    [0, [-0.62, 0.08, 0.78]],
+    [1, [0.58, 0.45, 0.62]],
+    [2, [-0.42, 0.82, 0.44]]
+  ]) {
+    addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.09, 6, 5), 0xe9c46a, 0.025, 0.006, {
+      seed: 1230 + idx,
+      position: pos,
+      scale: [1.2, 0.85, 0.9]
+    });
+  }
+
+  // Angry boss face on the middle-front coil
+  const facePivot = makePivot(bodyRoot, 0, 0.55, 0.85);
+  for (const side of [-1, 1]) {
+    addSketchyMesh(facePivot, new THREE.SphereGeometry(0.17, 7, 6), 0xffffff, 0.03, 0.008, {
+      seed: 1240 + side,
+      position: [side * 0.28, 0.08, 0]
+    });
+    addSketchyMesh(facePivot, new THREE.SphereGeometry(0.075, 6, 5), 0x0b0908, 0.015, 0.003, {
+      seed: 1245 + side,
+      position: [side * 0.28, 0.08, 0.13]
+    });
+    // Furrowed brow
+    addSketchyMesh(facePivot, new THREE.BoxGeometry(0.3, 0.07, 0.08), 0x2b1810, 0.02, 0.005, {
+      seed: 1250 + side,
+      position: [side * 0.27, 0.25, 0.08],
+      rotation: [0, 0, -side * 0.28]
+    });
+  }
+  // Grimacing mouth + single tooth
+  addSketchyMesh(facePivot, new THREE.BoxGeometry(0.46, 0.14, 0.12), 0x2b1810, 0.025, 0.008, {
+    seed: 1255,
+    position: [0, -0.18, 0.04]
+  });
+  addSketchyMesh(facePivot, new THREE.BoxGeometry(0.11, 0.1, 0.1), 0xf8f9fa, 0.015, 0.004, {
+    seed: 1256,
+    position: [-0.08, -0.15, 0.08]
+  });
+
+  // 3 tiny orbiting flies
+  const flies = {};
+  for (let i = 0; i < 3; i++) {
+    const flyPivot = makePivot(root, 0, 0.4 + i * 0.25, 0);
+    addSketchyMesh(flyPivot, new THREE.SphereGeometry(0.08, 6, 5), 0x181414, 0.02, 0.005, {
+      seed: 1260 + i,
+      position: [1.35 + i * 0.12, 0, 0]
+    });
+    flies[`fly${i}`] = flyPivot;
+  }
+
+  const rig = {
+    id: 'boss_poop',
+    root,
+    joints: { bodyRoot, peakPivot, facePivot, ...coils, ...flies }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+function buildBabyFlyRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.12, 0);
+
+  // Plump little body
+  addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.32, 8, 7), 0x3c4928, 0.045, 0.015, {
+    seed: 1301,
+    scale: [0.95, 0.85, 1.15]
+  });
+
+  // Big compound eyes
+  for (const side of [-1, 1]) {
+    addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.13, 7, 6), 0xff6b35, 0.03, 0.008, {
+      seed: 1305 + side,
+      position: [side * 0.16, 0.08, 0.28]
+    });
+    addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.045, 5, 5), 0xffd166, 0.01, 0.003, {
+      seed: 1308 + side,
+      position: [side * 0.19, 0.12, 0.38]
+    });
+  }
+
+  // Translucent fluttering wings
+  const leftWing = makePivot(bodyRoot, -0.18, 0.2, -0.02);
+  addSketchyMesh(leftWing, new THREE.SphereGeometry(0.24, 7, 5), 0xd8ecff, 0.025, 0.008, {
+    seed: 1315,
+    position: [-0.22, 0.05, -0.05],
+    scale: [1.2, 0.18, 0.75]
+  });
+  const rightWing = makePivot(bodyRoot, 0.18, 0.2, -0.02);
+  addSketchyMesh(rightWing, new THREE.SphereGeometry(0.24, 7, 5), 0xd8ecff, 0.025, 0.008, {
+    seed: 1316,
+    position: [0.22, 0.05, -0.05],
+    scale: [1.2, 0.18, 0.75]
+  });
+
+  const rig = {
+    id: 'baby_fly',
+    root,
+    joints: { bodyRoot, leftWing, rightWing }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
 /**
  * Factory creating an articulated 3D rig for the given entity ID.
  */
@@ -1418,6 +1574,8 @@ export function createEntityRig(id) {
     case 'warden': return buildWardenRig();
     case 'gargoyle': return buildGargoyleRig();
     case 'boss_caterpillar': return buildBossCaterpillarRig();
+    case 'boss_poop': return buildBossPoopRig();
+    case 'baby_fly': return buildBabyFlyRig();
     default:
       throw new Error(`Unknown entity rig id: ${id}`);
   }
@@ -1750,6 +1908,39 @@ function applyBasePose(rig, animName, progress01) {
       const surge = Math.sin(t * tau);
       j.bodyRoot.position.z += surge * 0.3;
       j.headPivot.rotation.x = 0.15;
+    }
+    return;
+  }
+
+  if (rig.id === 'boss_poop') {
+    const jiggle = Math.sin(t * tau);
+    for (let i = 0; i < 3; i++) {
+      j[`fly${i}`].rotation.y = t * tau * (i % 2 === 0 ? 1 : -1) + i * 2.1;
+    }
+    if (animName === 'idle' || animName === 'move') {
+      const amp = animName === 'move' ? 0.08 : 0.04;
+      j.bodyRoot.scale.set(1 + jiggle * amp, 1 - jiggle * amp, 1 + jiggle * amp);
+      j.peakPivot.rotation.z = jiggle * 0.14;
+    } else if (animName === 'attack') {
+      const puff = Math.max(0, Math.sin(t * tau));
+      j.bodyRoot.scale.set(1 + puff * 0.14, 1 - puff * 0.12, 1 + puff * 0.14);
+      j.facePivot.position.z += puff * 0.08;
+    } else if (animName === 'dash') {
+      j.bodyRoot.rotation.x = 0.2;
+      j.bodyRoot.position.z += Math.sin(t * tau) * 0.25;
+    }
+    return;
+  }
+
+  if (rig.id === 'baby_fly') {
+    const flap = Math.sin(t * tau * 3) * 0.6;
+    j.leftWing.rotation.z = flap;
+    j.rightWing.rotation.z = -flap;
+    j.bodyRoot.position.y += wave * 0.1;
+    if (animName === 'attack') {
+      const lunge = Math.sin(t * tau);
+      j.bodyRoot.position.z += Math.max(0, lunge) * 0.25;
+      j.bodyRoot.rotation.x = 0.22;
     }
   }
 }
