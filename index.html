@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuga da Cela — Roguelike</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div id="hearts" class="hearts" aria-label="Vida"></div>
+        <div class="gear-row">
+          <span id="weapon-badge" class="badge">✊ Soco</span>
+          <span id="lava-badge" class="badge hidden">🪣 Balde de Lava</span>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div id="room-title" class="room-title">Cela Inicial</div>
+        <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+          <span class="boss-name">MOSCA GIGANTE</span>
+          <div class="boss-bar-bg">
+            <div id="boss-bar-fill" class="boss-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <canvas id="minimap" width="132" height="132"></canvas>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <div id="overlay-menu" class="overlay">
+        <div class="sketch-card">
+          <h1>FUGA DA CELA</h1>
+          <p class="subtitle">Um menino, uma prisão desenhada à mão e uma mosca gigante no fim do corredor.</p>
+          <div class="controls-box">
+            <div><strong>WASD</strong> — Mover</div>
+            <div><strong>Setas ou Mouse</strong> — Atacar (Soco / Estilingue)</div>
+            <div><strong>Q</strong> — Trocar arma (quando tiver Estilingue)</div>
+            <div><strong>R</strong> — Nova Run (mapa aleatório)</div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-start" class="btn-primary">Começar Fuga</button>
+            <a href="tools/sprite-studio.html" target="_blank" class="btn-secondary">Estúdio 3D de Sprites</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-end" class="overlay hidden">
+        <div class="sketch-card">
+          <h1 id="end-title">FIM DE JOGO</h1>
+          <p id="end-desc" class="subtitle"></p>
+          <div class="menu-actions">
+            <button id="btn-restart" class="btn-primary">Jogar Novamente (R)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

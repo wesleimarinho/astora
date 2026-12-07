@@ -1,0 +1,612 @@
+import { generateDungeon, ROOM_W, ROOM_H, WALL_T, DOOR_W } from './dungeon.js';
+import { createPlayer, createEnemy, createProjectile, createLavaPool } from './entities.js';
+import { renderGame, renderMinimap } from './renderer.js';
+import { sfx } from './audio.js';
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function circleRectCollide(cx, cy, r, rect) {
+  const nx = clamp(cx, rect.x, rect.x + rect.w);
+  const ny = clamp(cy, rect.y, rect.y + rect.h);
+  const dx = cx - nx;
+  const dy = cy - ny;
+  return dx * dx + dy * dy < r * r;
+}
+
+function resolveObstacles(entity, obstacles) {
+  if (entity.flying) return;
+  for (const ob of obstacles) {
+    if (!circleRectCollide(entity.x, entity.y, entity.radius, ob)) continue;
+    const cx = clamp(entity.x, ob.x, ob.x + ob.w);
+    const cy = clamp(entity.y, ob.y, ob.y + ob.h);
+    let dx = entity.x - cx;
+    let dy = entity.y - cy;
+    const d = Math.hypot(dx, dy) || 0.001;
+    const overlap = entity.radius - d;
+    if (overlap > 0) {
+      entity.x += (dx / d) * overlap;
+      entity.y += (dy / d) * overlap;
+    }
+  }
+}
+
+export class GameEngine {
+  constructor(canvas, minimapCanvas, sprites, ui) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.minimapCanvas = minimapCanvas;
+    this.sprites = sprites;
+    this.ui = ui;
+
+    this.keys = new Set();
+    this.mouse = { down: false, x: ROOM_W / 2, y: ROOM_H / 2 };
+    this.running = false;
+    this.ended = false;
+    this.lastTime = 0;
+
+    this.state = null;
+    this._bindInputs();
+  }
+
+  _bindInputs() {
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      this.keys.add(code);
+      if (code === 'KeyQ' && this.running && !this.ended) {
+        const p = this.state.player;
+        if (p.hasSlingshot) {
+          p.weapon = p.weapon === 'punch' ? 'slingshot' : 'punch';
+          this._syncHud();
+          this.ui.showToast(p.weapon === 'slingshot' ? 'Arma: Estilingue' : 'Arma: Soco');
+        }
+      }
+      if (code === 'KeyR' && (this.running || this.ended)) {
+        this.startNewRun();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.mouse.x = ((e.clientX - rect.left) / rect.width) * ROOM_W;
+      this.mouse.y = ((e.clientY - rect.top) / rect.height) * ROOM_H;
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.mouse.down = true;
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouse.down = false;
+    });
+  }
+
+  startNewRun() {
+    const dungeon = generateDungeon();
+    for (const r of dungeon.rooms.values()) {
+      r._allRooms = dungeon.rooms;
+    }
+    const startRoom = dungeon.rooms.get(dungeon.currentKey);
+
+    this.state = {
+      dungeon,
+      room: startRoom,
+      player: createPlayer(ROOM_W / 2, ROOM_H / 2),
+      enemies: [],
+      projectiles: [],
+      lavaPools: [],
+      particles: [],
+      floatTexts: [],
+      shake: 0,
+      kills: 0,
+      roomsCleared: 0
+    };
+
+    this.running = true;
+    this.ended = false;
+    this.ui.hideOverlays();
+    this.ui.showHud();
+    this._syncHud();
+    renderMinimap(this.minimapCanvas, dungeon);
+  }
+
+  startLoop() {
+    this.lastTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+      this.lastTime = now;
+      if (this.running && !this.ended && this.state) {
+        this.update(dt);
+        renderGame(this.ctx, this.state, this.sprites);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  _enterRoom(dir) {
+    const { dungeon, player } = this.state;
+    const cur = this.state.room;
+    const offsets = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
+    const [dx, dy] = offsets[dir];
+    const nextKey = `${cur.x + dx},${cur.y + dy}`;
+    const nextRoom = dungeon.rooms.get(nextKey);
+    if (!nextRoom) return;
+
+    dungeon.currentKey = nextKey;
+    nextRoom.visited = true;
+    this.state.room = nextRoom;
+    this.state.projectiles = [];
+    this.state.lavaPools = [];
+    this.state.particles = [];
+    this.state.enemies = [];
+
+    if (dir === 'N') { player.x = ROOM_W / 2; player.y = ROOM_H - WALL_T - 34; }
+    else if (dir === 'S') { player.x = ROOM_W / 2; player.y = WALL_T + 34; }
+    else if (dir === 'W') { player.x = ROOM_W - WALL_T - 34; player.y = ROOM_H / 2; }
+    else { player.x = WALL_T + 34; player.y = ROOM_H / 2; }
+
+    if (!nextRoom.cleared && nextRoom.spawns.length > 0) {
+      this.state.enemies = nextRoom.spawns.map((s) => createEnemy(s.kind, s.x, s.y));
+      if (nextRoom.type === 'boss') {
+        sfx.bossRoar();
+      }
+    }
+
+    this._syncHud();
+    renderMinimap(this.minimapCanvas, dungeon);
+  }
+
+  _spawnParticles(x, y, color, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 110;
+      this.state.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        size: 2.5 + Math.random() * 3,
+        color,
+        life: 0.25 + Math.random() * 0.2,
+        maxLife: 0.45
+      });
+    }
+  }
+
+  _addFloatText(x, y, text, color = '#fff') {
+    this.state.floatTexts.push({ x, y, text, color, life: 0.75, maxLife: 0.75 });
+  }
+
+  _damageEnemy(enemy, dmg, kbX = 0, kbY = 0) {
+    enemy.hp -= dmg;
+    enemy.hitFlash = 0.12;
+    enemy.kbX += kbX;
+    enemy.kbY += kbY;
+    sfx.hit();
+    this._addFloatText(enemy.x, enemy.y - enemy.radius, `-${Number(dmg.toFixed(1))}`, '#ffd56b');
+    this._spawnParticles(enemy.x, enemy.y, '#e2453c', 5);
+  }
+
+  _damagePlayer(dmg) {
+    const p = this.state.player;
+    if (p.invulnTimer > 0) return;
+    p.hp = Math.max(0, p.hp - dmg);
+    p.invulnTimer = 0.95;
+    this.state.shake = 10;
+    sfx.hurt();
+    this._spawnParticles(p.x, p.y, '#e2453c', 8);
+    this._syncHud();
+
+    if (p.hp <= 0) {
+      this.ended = true;
+      this.ui.showEnd(
+        'VOCÊ CAIU NA PRISÃO',
+        `Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
+        false
+      );
+    }
+  }
+
+  update(dt) {
+    const { player, room, enemies, projectiles, lavaPools, particles, floatTexts } = this.state;
+    this.state.shake = Math.max(0, this.state.shake - dt * 28);
+
+    // 1. Player movement
+    let mx = 0;
+    let my = 0;
+    if (this.keys.has('KeyW')) my -= 1;
+    if (this.keys.has('KeyS')) my += 1;
+    if (this.keys.has('KeyA')) mx -= 1;
+    if (this.keys.has('KeyD')) mx += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+      player.moving = true;
+      if (Math.abs(mx) > Math.abs(my)) player.facing = mx < 0 ? 'left' : 'right';
+      else player.facing = my < 0 ? 'up' : 'down';
+    } else {
+      player.moving = false;
+    }
+
+    const prevX = player.x;
+    const prevY = player.y;
+    player.x += mx * player.speed * dt;
+    player.y += my * player.speed * dt;
+
+    // Lava trail passive
+    if (player.hasLavaBucket) {
+      player.lavaDistAcc += Math.hypot(player.x - prevX, player.y - prevY);
+      if (player.lavaDistAcc >= 28) {
+        player.lavaDistAcc = 0;
+        lavaPools.push(createLavaPool(prevX, prevY));
+      }
+    }
+
+    // Room door check before clamping to walls
+    const canExit = room.cleared && enemies.length === 0;
+    if (canExit) {
+      const halfDoor = DOOR_W / 2 + 4;
+      const triggerDist = WALL_T + player.radius + 3;
+      if (room.doors.N && my < 0 && player.y <= triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
+        this._enterRoom('N');
+        return;
+      }
+      if (room.doors.S && my > 0 && player.y >= ROOM_H - triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
+        this._enterRoom('S');
+        return;
+      }
+      if (room.doors.W && mx < 0 && player.x <= triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
+        this._enterRoom('W');
+        return;
+      }
+      if (room.doors.E && mx > 0 && player.x >= ROOM_W - triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
+        this._enterRoom('E');
+        return;
+      }
+    }
+
+    player.x = clamp(player.x, WALL_T + player.radius, ROOM_W - WALL_T - player.radius);
+    player.y = clamp(player.y, WALL_T + player.radius, ROOM_H - WALL_T - player.radius);
+    resolveObstacles(player, room.obstacles);
+
+    player.animTime += dt;
+    player.attackCd = Math.max(0, player.attackCd - dt);
+    player.attackAnimTimer = Math.max(0, player.attackAnimTimer - dt);
+    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+    // 2. Player attack (Arrow keys or Mouse)
+    let ax = 0;
+    let ay = 0;
+    if (this.keys.has('ArrowUp')) ay -= 1;
+    if (this.keys.has('ArrowDown')) ay += 1;
+    if (this.keys.has('ArrowLeft')) ax -= 1;
+    if (this.keys.has('ArrowRight')) ax += 1;
+
+    let wantsAttack = ax !== 0 || ay !== 0;
+    if (!wantsAttack && this.mouse.down) {
+      const dx = this.mouse.x - player.x;
+      const dy = this.mouse.y - player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      ax = dx / d;
+      ay = dy / d;
+      wantsAttack = true;
+    } else if (wantsAttack) {
+      const d = Math.hypot(ax, ay) || 1;
+      ax /= d;
+      ay /= d;
+    }
+
+    if (wantsAttack && player.attackCd <= 0) {
+      player.aimX = ax;
+      player.aimY = ay;
+      if (player.weapon === 'slingshot' && player.hasSlingshot) {
+        player.attackCd = 0.28;
+        player.attackAnimTimer = 0.22;
+        player.attackAnimKind = 'slingshot';
+        sfx.slingshot();
+        projectiles.push(
+          createProjectile({
+            x: player.x + ax * 18,
+            y: player.y + ay * 18,
+            vx: ax * 520,
+            vy: ay * 520,
+            radius: 7,
+            damage: 2,
+            fromPlayer: true,
+            kind: 'pebble',
+            life: 1.15
+          })
+        );
+      } else {
+        player.attackCd = 0.32;
+        player.attackAnimTimer = 0.22;
+        player.attackAnimKind = 'punch';
+        sfx.punch();
+        const hitX = player.x + ax * 42;
+        const hitY = player.y + ay * 42;
+        for (const e of enemies) {
+          const dist = Math.hypot(e.x - hitX, e.y - hitY);
+          if (dist <= e.radius + 38) {
+            this._damageEnemy(e, 2, ax * 260, ay * 260);
+          }
+        }
+      }
+    }
+
+    // 3. Pickups
+    for (let i = room.pickups.length - 1; i >= 0; i--) {
+      const pk = room.pickups[i];
+      if (Math.hypot(player.x - pk.x, player.y - pk.y) < player.radius + 24) {
+        sfx.pickup();
+        if (pk.kind === 'slingshot') {
+          player.hasSlingshot = true;
+          player.weapon = 'slingshot';
+          this.ui.showToast('Você achou um ESTILINGUE! (Q para trocar)');
+        } else if (pk.kind === 'lava_bucket') {
+          player.hasLavaBucket = true;
+          this.ui.showToast('Você achou o BALDE DE LAVA! Deixe rastro de fogo!');
+        } else if (pk.kind === 'heart') {
+          player.hp = Math.min(player.maxHp, player.hp + 2);
+          this.ui.showToast('+2 Corações!');
+        }
+        room.pickups.splice(i, 1);
+        this._syncHud();
+      }
+    }
+
+    // 4. Lava pools update & damage
+    for (let i = lavaPools.length - 1; i >= 0; i--) {
+      const pool = lavaPools[i];
+      pool.life -= dt;
+      pool.phase += dt;
+      if (pool.life <= 0) {
+        lavaPools.splice(i, 1);
+        continue;
+      }
+      for (const e of enemies) {
+        if (e.lavaTick <= 0 && Math.hypot(e.x - pool.x, e.y - pool.y) < e.radius + pool.radius * 0.85) {
+          e.lavaTick = 0.35;
+          this._damageEnemy(e, 0.8, 0, 0);
+          this._spawnParticles(e.x, e.y, '#ff922b', 3);
+        }
+      }
+    }
+
+    // 5. Enemies update
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      e.animTime += dt;
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.lavaTick = Math.max(0, e.lavaTick - dt);
+
+      if (e.hp <= 0) {
+        this._spawnParticles(e.x, e.y, '#d9480f', e.isBoss ? 22 : 10);
+        this.state.kills++;
+        if (e.isBoss) {
+          enemies.splice(i, 1);
+          room.cleared = true;
+          this.ended = true;
+          this._syncHud();
+          this.ui.showEnd(
+            'VOCÊ FUGIU DA PRISÃO!',
+            `A Mosca Gigante foi derrotada! Inimigos abatidos: ${this.state.kills}`,
+            true
+          );
+          return;
+        }
+        enemies.splice(i, 1);
+        continue;
+      }
+
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      e.facingLeft = dx < 0;
+
+      e.actionTimer -= dt;
+      if (e.kind === 'rat') {
+        e.anim = 'move';
+        const burst = Math.sin(e.animTime * 6) > -0.3 ? 1.15 : 0.35;
+        e.vx = nx * e.speed * burst;
+        e.vy = ny * e.speed * burst;
+      } else if (e.kind === 'slime') {
+        e.anim = 'move';
+        e.vx = nx * e.speed;
+        e.vy = ny * e.speed;
+        if (e.actionTimer <= 0) {
+          e.actionTimer = 2.1;
+          e.anim = 'attack';
+          projectiles.push(
+            createProjectile({
+              x: e.x,
+              y: e.y,
+              vx: nx * 240,
+              vy: ny * 240,
+              radius: 8,
+              damage: 1,
+              fromPlayer: false,
+              kind: 'mold_spit'
+            })
+          );
+        }
+      } else if (e.kind === 'skeleton') {
+        e.anim = 'move';
+        const factor = dist > 200 ? 1 : dist < 130 ? -0.7 : 0.1;
+        e.vx = nx * e.speed * factor;
+        e.vy = ny * e.speed * factor;
+        if (e.actionTimer <= 0) {
+          e.actionTimer = 1.85;
+          e.anim = 'attack';
+          projectiles.push(
+            createProjectile({
+              x: e.x,
+              y: e.y,
+              vx: nx * 290,
+              vy: ny * 290,
+              radius: 8,
+              damage: 1,
+              fromPlayer: false,
+              kind: 'bone'
+            })
+          );
+        }
+      } else if (e.kind === 'bat') {
+        e.anim = 'move';
+        const perpX = -ny;
+        const perpY = nx;
+        const wave = Math.sin(e.animTime * 7) * 70;
+        e.vx = nx * e.speed + perpX * wave;
+        e.vy = ny * e.speed + perpY * wave;
+      } else if (e.kind === 'boss_fly') {
+        if (e.state === 'chase') {
+          e.anim = 'fly';
+          e.vx = nx * e.speed;
+          e.vy = ny * e.speed;
+          if (e.actionTimer <= 0) {
+            if (Math.random() < 0.55) {
+              e.state = 'spit';
+              e.anim = 'spit';
+              e.actionTimer = 0.5;
+              const baseAng = Math.atan2(dy, dx);
+              for (let k = -2; k <= 2; k++) {
+                const a = baseAng + k * 0.25;
+                projectiles.push(
+                  createProjectile({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(a) * 260,
+                    vy: Math.sin(a) * 260,
+                    radius: 10,
+                    damage: 1,
+                    fromPlayer: false,
+                    kind: 'boss_spit',
+                    life: 2.2
+                  })
+                );
+              }
+            } else {
+              e.state = 'dash';
+              e.anim = 'dash';
+              e.dashVx = nx * 360;
+              e.dashVy = ny * 360;
+              e.actionTimer = 0.65;
+            }
+          }
+        } else if (e.state === 'spit') {
+          e.vx *= 0.85;
+          e.vy *= 0.85;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.6;
+          }
+        } else if (e.state === 'dash') {
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.5;
+          }
+        }
+      }
+
+      e.x += (e.vx + e.kbX) * dt;
+      e.y += (e.vy + e.kbY) * dt;
+      e.kbX *= Math.pow(0.05, dt);
+      e.kbY *= Math.pow(0.05, dt);
+
+      e.x = clamp(e.x, WALL_T + e.radius, ROOM_W - WALL_T - e.radius);
+      e.y = clamp(e.y, WALL_T + e.radius, ROOM_H - WALL_T - e.radius);
+      resolveObstacles(e, room.obstacles);
+
+      if (Math.hypot(e.x - player.x, e.y - player.y) < e.radius + player.radius - 4) {
+        this._damagePlayer(1);
+      }
+    }
+
+    if (!room.cleared && enemies.length === 0) {
+      room.cleared = true;
+      this.state.roomsCleared++;
+      sfx.door();
+      if (Math.random() < 0.35 && player.hp < player.maxHp) {
+        room.pickups.push({ kind: 'heart', x: ROOM_W / 2, y: ROOM_H / 2 });
+      }
+      this.ui.showToast('Sala limpa! Portas abertas!');
+    }
+
+    // 6. Projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.rot += dt * 10;
+
+      if (
+        pr.life <= 0 ||
+        pr.x < WALL_T ||
+        pr.x > ROOM_W - WALL_T ||
+        pr.y < WALL_T ||
+        pr.y > ROOM_H - WALL_T ||
+        room.obstacles.some((ob) => circleRectCollide(pr.x, pr.y, pr.radius, ob))
+      ) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (pr.fromPlayer) {
+        let hit = false;
+        for (const e of enemies) {
+          if (Math.hypot(pr.x - e.x, pr.y - e.y) < pr.radius + e.radius) {
+            const sp = Math.hypot(pr.vx, pr.vy) || 1;
+            this._damageEnemy(e, pr.damage, (pr.vx / sp) * 140, (pr.vy / sp) * 140);
+            hit = true;
+            break;
+          }
+        }
+        if (hit) projectiles.splice(i, 1);
+      } else {
+        if (Math.hypot(pr.x - player.x, pr.y - player.y) < pr.radius + player.radius - 2) {
+          this._damagePlayer(pr.damage);
+          projectiles.splice(i, 1);
+        }
+      }
+    }
+
+    // 7. Particles & float texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const ft = floatTexts[i];
+      ft.life -= dt;
+      ft.y -= 28 * dt;
+      if (ft.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    this._syncBossBar();
+  }
+
+  _syncBossBar() {
+    const boss = this.state.enemies.find((e) => e.isBoss);
+    this.ui.updateBossBar(boss);
+  }
+
+  _syncHud() {
+    this.ui.updateHud(this.state.player, this.state.room);
+    this._syncBossBar();
+  }
+}

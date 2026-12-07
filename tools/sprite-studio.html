@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Astora 3D Sprite Studio</title>
+  <style>
+    :root {
+      --bg: #121318;
+      --panel: #1b1d24;
+      --border: #2c303c;
+      --text: #e6e8ef;
+      --muted: #9399aa;
+      --accent: #e86b24;
+      --accent-hover: #ff7e36;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    h1 {
+      font-size: 16px;
+      margin: 0 0 4px;
+      letter-spacing: 0.4px;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    select, input[type="range"], button {
+      width: 100%;
+      font-size: 13px;
+    }
+    select {
+      background: #121318;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    button {
+      background: #272b36;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    button:hover { background: #323746; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    #status {
+      margin-top: auto;
+      padding: 10px;
+      border-radius: 6px;
+      background: #121318;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: #9be28a;
+      word-break: break-word;
+    }
+    main {
+      display: grid;
+      grid-template-rows: 1fr 220px;
+      overflow: hidden;
+    }
+    .viewport-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #191b22;
+      background-image:
+        linear-gradient(45deg, #21242d 25%, transparent 25%),
+        linear-gradient(-45deg, #21242d 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #21242d 75%),
+        linear-gradient(-45deg, transparent 75%, #21242d 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .sheet-wrap {
+      border-top: 1px solid var(--border);
+      background: #14161c;
+      padding: 10px 14px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sheet-title {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #sheetPreview {
+      image-rendering: pixelated;
+      background-color: #191b22;
+      background-image:
+        linear-gradient(45deg, #21242d 25%, transparent 25%),
+        linear-gradient(-45deg, #21242d 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #21242d 75%),
+        linear-gradient(-45deg, transparent 75%, #21242d 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>Astora Sprite Studio</h1>
+      <div class="subtitle">Modelos 3D Sketchy &rarr; Sprites 2D</div>
+    </div>
+
+    <label>
+      Entidade
+      <select id="entitySelect"></select>
+    </label>
+
+    <label>
+      Anima&ccedil;&atilde;o
+      <select id="animSelect"></select>
+    </label>
+
+    <div class="row">
+      <button id="playPauseBtn" type="button">Pausar</button>
+    </div>
+
+    <label>
+      Rota&ccedil;&atilde;o Turntable (<span id="rotValue">0</span>&deg;)
+      <input id="rotSlider" type="range" min="0" max="360" value="0" />
+    </label>
+
+    <button id="exportAllBtn" class="primary" type="button">
+      Exportar Todos os Sprites para /sprites
+    </button>
+
+    <button id="downloadPngBtn" type="button">
+      Baixar PNG
+    </button>
+
+    <div id="status">Pronto.</div>
+  </aside>
+
+  <main>
+    <div class="viewport-wrap">
+      <canvas id="viewport"></canvas>
+    </div>
+    <div class="sheet-wrap">
+      <div class="sheet-title" id="sheetLabel">Sprite Sheet Preview</div>
+      <canvas id="sheetPreview"></canvas>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    import { ENTITY_SPECS, createEntityRig, applyPose } from './models3d.js';
+
+    const COLS = 4;
+    const CAMERA_PITCH_DEG = 38;
+
+    const entitySelect = document.getElementById('entitySelect');
+    const animSelect = document.getElementById('animSelect');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const rotSlider = document.getElementById('rotSlider');
+    const rotValue = document.getElementById('rotValue');
+    const exportAllBtn = document.getElementById('exportAllBtn');
+    const downloadPngBtn = document.getElementById('downloadPngBtn');
+    const statusEl = document.getElementById('status');
+    const viewportCanvas = document.getElementById('viewport');
+    const sheetPreview = document.getElementById('sheetPreview');
+    const sheetLabel = document.getElementById('sheetLabel');
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.style.color = isError ? '#ff7a7a' : '#9be28a';
+    }
+
+    function createStudioScene() {
+      const scene = new THREE.Scene();
+      const hemi = new THREE.HemisphereLight(0xfff6eb, 0x3b3d4a, 1.15);
+      scene.add(hemi);
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.35);
+      key.position.set(3.5, 6.0, 4.5);
+      scene.add(key);
+
+      const rim = new THREE.DirectionalLight(0x9bb8ff, 0.45);
+      rim.position.set(-4.0, 3.0, -3.5);
+      scene.add(rim);
+
+      return scene;
+    }
+
+    function createIsaacOrthoCamera(halfSize, aspect = 1) {
+      const cam = new THREE.OrthographicCamera(
+        -halfSize * aspect,
+        halfSize * aspect,
+        halfSize,
+        -halfSize,
+        0.1,
+        50
+      );
+      const pitchRad = THREE.MathUtils.degToRad(CAMERA_PITCH_DEG);
+      const dist = 10;
+      const targetY = 0.65;
+      cam.position.set(
+        0,
+        targetY + Math.sin(pitchRad) * dist,
+        Math.cos(pitchRad) * dist
+      );
+      cam.lookAt(0, targetY, 0);
+      cam.updateProjectionMatrix();
+      return cam;
+    }
+
+    // Live 3D viewport setup
+    const liveScene = createStudioScene();
+    const liveRenderer = new THREE.WebGLRenderer({
+      canvas: viewportCanvas,
+      alpha: true,
+      antialias: true
+    });
+    liveRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    liveRenderer.setClearColor(0x000000, 0);
+
+    let liveRig = null;
+    let liveCamera = createIsaacOrthoCamera(1.55, 1);
+    let currentEntityId = 'player';
+    let currentAnim = ENTITY_SPECS.player.animations[0];
+    let isPlaying = true;
+    let animTime = 0;
+    let lastTimestamp = performance.now();
+
+    function resizeLiveViewport() {
+      const rect = viewportCanvas.parentElement.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      liveRenderer.setSize(w, h, false);
+      const spec = ENTITY_SPECS[currentEntityId];
+      liveCamera = createIsaacOrthoCamera(spec.orthoHalfSize, w / h);
+    }
+    window.addEventListener('resize', resizeLiveViewport);
+
+    /**
+     * Renders a full 4-column sprite sheet canvas for `entityId` using an offscreen WebGLRenderer.
+     */
+    function renderEntitySpriteSheet(entityId, offscreenRenderer) {
+      const spec = ENTITY_SPECS[entityId];
+      const { frameSize, animations, orthoHalfSize } = spec;
+      const sheetCanvas = document.createElement('canvas');
+      sheetCanvas.width = frameSize * COLS;
+      sheetCanvas.height = frameSize * animations.length;
+      const ctx = sheetCanvas.getContext('2d');
+
+      offscreenRenderer.setSize(frameSize, frameSize, false);
+      const scene = createStudioScene();
+      const cam = createIsaacOrthoCamera(orthoHalfSize, 1);
+      const rig = createEntityRig(entityId);
+      scene.add(rig.root);
+
+      animations.forEach((animName, rowIdx) => {
+        for (let colIdx = 0; colIdx < COLS; colIdx++) {
+          const progress = colIdx / COLS;
+          applyPose(rig, animName, progress);
+          offscreenRenderer.clear();
+          offscreenRenderer.render(scene, cam);
+          ctx.drawImage(
+            offscreenRenderer.domElement,
+            colIdx * frameSize,
+            rowIdx * frameSize,
+            frameSize,
+            frameSize
+          );
+        }
+      });
+
+      return sheetCanvas;
+    }
+
+    function createOffscreenRenderer() {
+      const renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        preserveDrawingBuffer: true,
+        antialias: true
+      });
+      renderer.setPixelRatio(1);
+      renderer.setClearColor(0x000000, 0);
+      return renderer;
+    }
+
+    function updateSheetPreview(entityId) {
+      const offscreen = createOffscreenRenderer();
+      const sheet = renderEntitySpriteSheet(entityId, offscreen);
+      sheetPreview.width = sheet.width;
+      sheetPreview.height = sheet.height;
+      const ctx = sheetPreview.getContext('2d');
+      ctx.clearRect(0, 0, sheet.width, sheet.height);
+      ctx.drawImage(sheet, 0, 0);
+      offscreen.dispose();
+
+      const spec = ENTITY_SPECS[entityId];
+      sheetLabel.textContent = `Sprite Sheet: ${entityId}.png (${sheet.width}x${sheet.height}, ${COLS}x${spec.animations.length} frames @ ${spec.frameSize}px)`;
+    }
+
+    function selectEntity(entityId) {
+      currentEntityId = entityId;
+      const spec = ENTITY_SPECS[entityId];
+
+      if (liveRig) {
+        liveScene.remove(liveRig.root);
+      }
+      liveRig = createEntityRig(entityId);
+      liveScene.add(liveRig.root);
+
+      animSelect.innerHTML = '';
+      for (const animName of spec.animations) {
+        const opt = document.createElement('option');
+        opt.value = animName;
+        opt.textContent = animName;
+        animSelect.appendChild(opt);
+      }
+      currentAnim = spec.animations[0];
+      animSelect.value = currentAnim;
+      animTime = 0;
+
+      resizeLiveViewport();
+      updateSheetPreview(entityId);
+    }
+
+    async function postSpriteAsset(name, body, contentType) {
+      const res = await fetch(`/api/save-sprite?name=${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': contentType },
+        body
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} ao salvar ${name}`);
+      }
+      return res.json();
+    }
+
+    /**
+     * Programmatically renders all entity sprite sheets and manifest.json and POSTs them to /api/save-sprite.
+     */
+    async function exportAllSpritesToServer() {
+      const offscreen = createOffscreenRenderer();
+      const manifest = {};
+
+      try {
+        const ids = Object.keys(ENTITY_SPECS);
+        for (const entityId of ids) {
+          const spec = ENTITY_SPECS[entityId];
+          setStatus(`Renderizando ${entityId}...`);
+
+          const sheetCanvas = renderEntitySpriteSheet(entityId, offscreen);
+          const dataUrl = sheetCanvas.toDataURL('image/png');
+          await postSpriteAsset(`${entityId}.png`, dataUrl, 'text/plain; charset=utf-8');
+
+          const animMeta = {};
+          spec.animations.forEach((animName, row) => {
+            animMeta[animName] = { row, frames: COLS, fps: spec.fps };
+          });
+
+          manifest[entityId] = {
+            file: `sprites/${entityId}.png`,
+            frameWidth: spec.frameSize,
+            frameHeight: spec.frameSize,
+            cols: COLS,
+            animations: animMeta
+          };
+        }
+
+        await postSpriteAsset('manifest.json', JSON.stringify(manifest, null, 2), 'application/json');
+        setStatus('EXPORT_DONE');
+        return manifest;
+      } finally {
+        offscreen.dispose();
+      }
+    }
+
+    // Expose globally for debugging / automation
+    window.exportAllSpritesToServer = exportAllSpritesToServer;
+
+    // Populate UI controls
+    for (const [id, spec] of Object.entries(ENTITY_SPECS)) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = `${id} (${spec.label})`;
+      entitySelect.appendChild(opt);
+    }
+
+    entitySelect.addEventListener('change', () => selectEntity(entitySelect.value));
+    animSelect.addEventListener('change', () => {
+      currentAnim = animSelect.value;
+      animTime = 0;
+    });
+
+    playPauseBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? 'Pausar' : 'Reproduzir';
+    });
+
+    rotSlider.addEventListener('input', () => {
+      rotValue.textContent = rotSlider.value;
+    });
+
+    exportAllBtn.addEventListener('click', async () => {
+      try {
+        exportAllBtn.disabled = true;
+        await exportAllSpritesToServer();
+      } catch (err) {
+        setStatus(`EXPORT_ERROR: ${err.message}`, true);
+      } finally {
+        exportAllBtn.disabled = false;
+      }
+    });
+
+    downloadPngBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `${currentEntityId}.png`;
+      link.href = sheetPreview.toDataURL('image/png');
+      link.click();
+    });
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.1, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      if (liveRig) {
+        const spec = ENTITY_SPECS[currentEntityId];
+        if (isPlaying) {
+          const cycleSeconds = COLS / spec.fps;
+          animTime = (animTime + dt / cycleSeconds) % 1;
+        }
+        applyPose(liveRig, currentAnim, animTime);
+        liveRig.root.rotation.y = THREE.MathUtils.degToRad(Number(rotSlider.value));
+        liveRenderer.render(liveScene, liveCamera);
+      }
+    }
+
+    // Initialize studio
+    selectEntity('player');
+    requestAnimationFrame(animate);
+
+    // Handle ?autoexport=1 mode
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autoexport') === '1') {
+      exportAllSpritesToServer()
+        .then(() => {
+          setStatus('EXPORT_DONE');
+          document.title = 'EXPORT_DONE';
+        })
+        .catch((err) => {
+          const msg = `EXPORT_ERROR: ${err.message}`;
+          setStatus(msg, true);
+          document.title = msg;
+        });
+    }
+  </script>
+</body>
+</html>

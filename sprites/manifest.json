@@ -1,0 +1,160 @@
+﻿{
+  "player": {
+    "file": "sprites/player.png",
+    "frameWidth": 96,
+    "frameHeight": 96,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "walk_down": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8
+      },
+      "walk_up": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8
+      },
+      "walk_side": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8
+      },
+      "punch": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8
+      },
+      "slingshot": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "rat": {
+    "file": "sprites/rat.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "slime": {
+    "file": "sprites/slime.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 7
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 7
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "fps": 7
+      }
+    }
+  },
+  "skeleton": {
+    "file": "sprites/skeleton.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "bat": {
+    "file": "sprites/bat.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 10
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 10
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "fps": 10
+      }
+    }
+  },
+  "boss_fly": {
+    "file": "sprites/boss_fly.png",
+    "frameWidth": 144,
+    "frameHeight": 144,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly": {
+        "row": 1,
+        "frames": 4,
+        "fps": 10
+      },
+      "spit": {
+        "row": 2,
+        "frames": 4,
+        "fps": 10
+      },
+      "dash": {
+        "row": 3,
+        "frames": 4,
+        "fps": 10
+      }
+    }
+  }
+}
