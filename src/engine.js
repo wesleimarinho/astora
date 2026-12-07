@@ -1,5 +1,5 @@
 import { generateDungeon, ROOM_W, ROOM_H, WALL_T, DOOR_W, TILE_SIZE } from './dungeon.js';
-import { createPlayer, createEnemy, createProjectile, createLavaPool, createSummon } from './entities.js';
+import { createPlayer, createEnemy, createProjectile, createLavaPool, createPoisonPool, createSummon } from './entities.js';
 import { renderGame, renderMinimap } from './renderer.js';
 import { sfx } from './audio.js';
 
@@ -218,6 +218,7 @@ export class GameEngine {
       summons: [],
       projectiles: [],
       lavaPools: [],
+      poisonPools: [],
       particles: [],
       floatTexts: [],
       shake: 0,
@@ -250,6 +251,7 @@ export class GameEngine {
     this.state.enemies = [];
     this.state.projectiles = [];
     this.state.lavaPools = [];
+    this.state.poisonPools = [];
     this.state.particles = [];
     this.state.floatTexts = [];
 
@@ -358,6 +360,7 @@ export class GameEngine {
     this.state.room = nextRoom;
     this.state.projectiles = [];
     this.state.lavaPools = [];
+    this.state.poisonPools = [];
     this.state.particles = [];
     this.state.enemies = [];
 
@@ -427,17 +430,20 @@ export class GameEngine {
     for (const s of this.state.summons) {
       const owner = this.state.players.find((p) => p.id === s.ownerId && !p.dead) || this.state.players[0];
       if (!owner) continue;
-      s.x = clamp(owner.x - 18, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
-      s.y = clamp(owner.y - 24, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
+      const offsetX = s.kind === 'albino_caterpillar' ? 18 : -18;
+      const offsetY = s.kind === 'albino_caterpillar' ? 18 : -24;
+      s.x = clamp(owner.x + offsetX, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
+      s.y = clamp(owner.y + offsetY, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
       s.vx = 0;
       s.vy = 0;
+      s.trailDistAcc = 0;
     }
   }
 
   _updateSummons(dt) {
     const summons = this.state.summons;
     if (!summons || summons.length === 0) return;
-    const { players, enemies } = this.state;
+    const { players, enemies, poisonPools } = this.state;
 
     for (const s of summons) {
       s.animTime += dt;
@@ -445,6 +451,35 @@ export class GameEngine {
       s.biteTimer = Math.max(0, s.biteTimer - dt);
 
       const owner = players.find((p) => p.id === s.ownerId && !p.dead) || players.find((p) => !p.dead) || players[0];
+
+      if (s.kind === 'albino_caterpillar') {
+        if (owner) {
+          const prevX = s.x;
+          const prevY = s.y;
+          const dx = owner.x - s.x;
+          const dy = owner.y - s.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 28) {
+            const followSpd = Math.min(s.speed, (dist - 18) * 5.2);
+            s.vx = (dx / dist) * followSpd;
+            s.vy = (dy / dist) * followSpd;
+            s.facingLeft = dx < 0;
+          } else {
+            s.vx = 0;
+            s.vy = 0;
+          }
+          s.x = clamp(s.x + s.vx * dt, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
+          s.y = clamp(s.y + s.vy * dt, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
+
+          s.trailDistAcc = (s.trailDistAcc || 0) + Math.hypot(s.x - prevX, s.y - prevY);
+          if (s.trailDistAcc >= 36) {
+            s.trailDistAcc = 0;
+            poisonPools.push(createPoisonPool(prevX, prevY));
+          }
+        }
+        continue;
+      }
+
       const aliveEnemies = enemies.filter((e) => e.hp > 0);
 
       if (aliveEnemies.length > 0) {
@@ -770,7 +805,7 @@ export class GameEngine {
   }
 
   update(dt) {
-    const { players, room, enemies, projectiles, lavaPools, particles, floatTexts } = this.state;
+    const { players, room, enemies, projectiles, lavaPools, poisonPools, particles, floatTexts } = this.state;
     this.state.shake = Math.max(0, this.state.shake - dt * 28);
     this._lockToastCooldown = Math.max(0, this._lockToastCooldown - dt);
 
@@ -841,6 +876,18 @@ export class GameEngine {
             ? 'Vocês acharam a MOSCA FILHOTE! Ela segue vocês e ataca inimigos!'
             : 'Você achou a MOSCA FILHOTE! Ela te segue e ataca inimigos!'
         );
+      } else if (pk.kind === 'albino_caterpillar') {
+        for (const p of players) {
+          p.hasAlbinoCaterpillar = true;
+          if (!this.state.summons.some((s) => s.kind === 'albino_caterpillar' && s.ownerId === p.id)) {
+            this.state.summons.push(createSummon('albino_caterpillar', p.x + 18, p.y + 18, p.id));
+          }
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam a LAGARTA ALBINA! Ela segue vocês e solta poças de veneno!'
+            : 'Você achou a LAGARTA ALBINA! Ela te segue e solta poças de veneno!'
+        );
       } else if (pk.kind === 'max_heart') {
         picker.maxHp += 1;
         picker.hp = Math.min(picker.maxHp, picker.hp + 2);
@@ -888,6 +935,25 @@ export class GameEngine {
       }
     }
 
+    // 4.1. Poison pools update & status application
+    for (let i = poisonPools.length - 1; i >= 0; i--) {
+      const pool = poisonPools[i];
+      pool.life -= dt;
+      pool.phase += dt;
+      if (pool.life <= 0) {
+        poisonPools.splice(i, 1);
+        continue;
+      }
+      for (const e of enemies) {
+        if (Math.hypot(e.x - pool.x, e.y - pool.y) < e.radius + pool.radius * 0.85) {
+          if (e.poisonTimer <= 0) {
+            e.poisonTick = 0;
+          }
+          e.poisonTimer = 5.0;
+        }
+      }
+    }
+
     // 4.5. Summons update (before enemies so lethal hits resolve this frame)
     this._updateSummons(dt);
 
@@ -897,6 +963,15 @@ export class GameEngine {
       e.animTime += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.lavaTick = Math.max(0, e.lavaTick - dt);
+      if (e.poisonTimer > 0) {
+        e.poisonTimer = Math.max(0, e.poisonTimer - dt);
+        e.poisonTick -= dt;
+        if (e.poisonTick <= 0) {
+          e.poisonTick = 1.0;
+          this._damageEnemy(e, 1, 0, 0);
+          this._spawnParticles(e.x, e.y, '#69db7c', 4);
+        }
+      }
 
       if (e.hp <= 0) {
         this._spawnParticles(e.x, e.y, '#d9480f', e.isBoss ? 22 : 10);

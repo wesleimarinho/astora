@@ -496,7 +496,7 @@ function drawCustomEnemy(ctx, e) {
 }
 
 export function renderGame(ctx, state, sprites) {
-  const { room, enemies, summons = [], projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
+  const { room, enemies, summons = [], projectiles, lavaPools, poisonPools = [], particles, floatTexts, shake, floor } = state;
   const players = state.players || (state.player ? [state.player] : []);
   const isCoop = players.length > 1;
 
@@ -577,6 +577,32 @@ export function renderGame(ctx, state, sprites) {
     ctx.fillStyle = '#fcc419';
     ctx.beginPath();
     ctx.arc(pool.x - 4, pool.y - 3, r * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Poison trail pools
+  for (const pool of poisonPools) {
+    const alpha = Math.min(1, pool.life / 1.0);
+    const r = pool.radius * (0.93 + Math.sin(pool.phase * 3.5) * 0.07);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.fillStyle = '#2f9e44';
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(pool.x, pool.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#8ce99a';
+    ctx.beginPath();
+    ctx.arc(pool.x - 5, pool.y - 4, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b2f2bb';
+    ctx.beginPath();
+    ctx.arc(pool.x + 6, pool.y + 4, r * 0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -677,6 +703,11 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#a9e34b';
       ctx.fillText('Mosca Filhote', 0, -24);
+    } else if (p.kind === 'albino_caterpillar') {
+      ctx.fillText('🐛', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#f8f9fa';
+      ctx.fillText('Lagarta Albina', 0, -24);
     } else if (p.kind === 'max_heart') {
       ctx.fillText('💖', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
@@ -720,6 +751,23 @@ export function renderGame(ctx, state, sprites) {
 
     if (!drew) {
       drawCustomEnemy(ctx, e);
+    }
+
+    if (e.poisonTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = '#69db7c';
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 1.5;
+      const t = e.animTime * 4;
+      for (let b = 0; b < 2; b++) {
+        const bx = e.x + Math.sin(t + b * 3.1) * (e.radius * 0.55);
+        const by = e.y - e.radius * 0.35 - ((t * 10 + b * 9) % 14);
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     if (!e.isBoss && e.hp < e.maxHp) {
@@ -861,8 +909,91 @@ export function renderGame(ctx, state, sprites) {
     }
   }
 
-  // Summons (baby fly companion)
+  // Summons (companions)
   for (const s of summons) {
+    if (s.kind === 'albino_caterpillar') {
+      const wiggle = s.animTime * 9;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 11, 15, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      if (s.facingLeft) ctx.scale(-1, 1);
+
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 2.2;
+
+      // Tail poison droplet
+      ctx.fillStyle = '#69db7c';
+      ctx.beginPath();
+      ctx.arc(-15, 3 + Math.sin(wiggle) * 1.5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Segmented albino body (tail to head)
+      const segments = [
+        { x: -11, r: 5.5 },
+        { x: -6, r: 6.2 },
+        { x: -1, r: 6.8 },
+        { x: 4.5, r: 7.2 }
+      ];
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i];
+        const sy = Math.sin(wiggle - i * 0.9) * 2.2;
+        // Tiny legs
+        ctx.beginPath();
+        ctx.moveTo(seg.x - 1.5, sy + seg.r - 1);
+        ctx.lineTo(seg.x - 2.5, sy + seg.r + 3);
+        ctx.moveTo(seg.x + 1.5, sy + seg.r - 1);
+        ctx.lineTo(seg.x + 2.5, sy + seg.r + 3);
+        ctx.stroke();
+
+        ctx.fillStyle = i % 2 === 0 ? '#f8f9fa' : '#fff5f5';
+        ctx.beginPath();
+        ctx.arc(seg.x, sy, seg.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Head
+      const hy = Math.sin(wiggle - 3.6) * 1.8;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(10, hy - 1, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pale pink antennae
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(11, hy - 7);
+      ctx.lineTo(14, hy - 13);
+      ctx.moveTo(8, hy - 7);
+      ctx.lineTo(9, hy - 13);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffa8a8';
+      ctx.beginPath();
+      ctx.arc(14, hy - 13, 1.8, 0, Math.PI * 2);
+      ctx.arc(9, hy - 13, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Albino pink/red eye
+      ctx.fillStyle = '#ff6b8b';
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(13, hy - 2.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+      continue;
+    }
+
     const bob = Math.sin(s.animTime * 10) * 3;
     const flap = Math.sin(s.animTime * 42) * 0.45;
     const biteScale = s.biteTimer > 0 ? 1.24 : 1;

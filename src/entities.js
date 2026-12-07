@@ -18,6 +18,7 @@ export function createPlayer(x, y, id = 1) {
     hasBoleadeira: false,
     hasLavaBucket: false,
     hasBabyFly: false,
+    hasAlbinoCaterpillar: false,
     keys: 0,
     attackCd: 0,
     attackAnimTimer: 0,
@@ -96,6 +97,8 @@ export function createEnemy(kind, x, y, floor = 1) {
     dashVy: 0,
     hitFlash: 0,
     lavaTick: 0,
+    poisonTimer: 0,
+    poisonTick: 0,
     summoned: false
   };
 }
@@ -115,7 +118,19 @@ export function createLavaPool(x, y) {
   };
 }
 
+export function createPoisonPool(x, y) {
+  return {
+    x,
+    y,
+    radius: 24,
+    life: 6.0,
+    maxLife: 6.0,
+    phase: Math.random() * Math.PI * 2
+  };
+}
+
 export function createSummon(kind, x, y, ownerId = 1) {
+  const isCaterpillar = kind === 'albino_caterpillar';
   return {
     kind,
     x,
@@ -123,12 +138,13 @@ export function createSummon(kind, x, y, ownerId = 1) {
     vx: 0,
     vy: 0,
     ownerId,
-    radius: 13,
-    speed: 255,
+    radius: isCaterpillar ? 14 : 13,
+    speed: isCaterpillar ? 225 : 255,
     damage: 1,
     attackInterval: 1.0,
     attackCd: 0,
     biteTimer: 0,
+    trailDistAcc: 0,
     animTime: Math.random() * 2,
     facingLeft: false
   };

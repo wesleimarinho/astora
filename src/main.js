@@ -13,6 +13,7 @@ const weaponBadgeP2 = document.getElementById('weapon-badge-p2');
 const keyBadge = document.getElementById('key-badge');
 const lavaBadge = document.getElementById('lava-badge');
 const flyBadge = document.getElementById('fly-badge');
+const caterpillarBadge = document.getElementById('caterpillar-badge');
 const roomTitle = document.getElementById('room-title');
 const bossBarWrap = document.getElementById('boss-bar-wrap');
 const bossBarFill = document.getElementById('boss-bar-fill');
@@ -122,6 +123,7 @@ const ui = {
     keyBadge.textContent = `🔑 ${keys || 0}`;
     lavaBadge.classList.toggle('hidden', !players.some((p) => p.hasLavaBucket));
     if (flyBadge) flyBadge.classList.toggle('hidden', !players.some((p) => p.hasBabyFly));
+    if (caterpillarBadge) caterpillarBadge.classList.toggle('hidden', !players.some((p) => p.hasAlbinoCaterpillar));
     roomTitle.textContent = `Fase ${floor} • ${room.title}`;
   },
   updateBossBar(boss) {
