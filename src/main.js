@@ -5,7 +5,11 @@ const canvas = document.getElementById('game-canvas');
 const minimap = document.getElementById('minimap');
 const hudEl = document.getElementById('hud');
 const heartsEl = document.getElementById('hearts');
+const p1Tag = document.getElementById('p1-tag');
+const p2Hud = document.getElementById('p2-hud');
+const heartsP2El = document.getElementById('hearts-p2');
 const weaponBadge = document.getElementById('weapon-badge');
+const weaponBadgeP2 = document.getElementById('weapon-badge-p2');
 const keyBadge = document.getElementById('key-badge');
 const lavaBadge = document.getElementById('lava-badge');
 const roomTitle = document.getElementById('room-title');
@@ -23,6 +27,8 @@ const btnWeapon = document.getElementById('btn-weapon');
 const btnWeaponIcon = document.getElementById('btn-weapon-icon');
 const btnWeaponText = document.getElementById('btn-weapon-text');
 const btnHudRestart = document.getElementById('btn-hud-restart');
+const btnStart2p = document.getElementById('btn-start-2p');
+const pcOnlyEls = document.querySelectorAll('.pc-only');
 
 let toastTimer = null;
 let isTouchDevice =
@@ -30,10 +36,37 @@ let isTouchDevice =
   'ontouchstart' in window ||
   navigator.maxTouchPoints > 0;
 
+function syncPcOnlyVisibility() {
+  for (const el of pcOnlyEls) {
+    el.classList.toggle('hidden', isTouchDevice);
+  }
+}
+
 function syncTouchVisibility() {
+  syncPcOnlyVisibility();
   if (!touchControlsEl) return;
   const shouldShow = isTouchDevice && engine.running && !engine.ended;
   touchControlsEl.classList.toggle('hidden', !shouldShow);
+}
+
+function renderHearts(container, player) {
+  container.innerHTML = '';
+  for (let i = 0; i < player.maxHp; i++) {
+    const span = document.createElement('span');
+    span.textContent = '♥';
+    if (player.dead) span.className = 'heart-empty';
+    else if (player.hp >= i + 1) span.className = 'heart-full';
+    else if (player.hp >= i + 0.5) span.className = 'heart-half';
+    else span.className = 'heart-empty';
+    container.appendChild(span);
+  }
+}
+
+function formatWeaponLabel(player, keyHint) {
+  if (player.dead) return '💀 Caído';
+  if (player.weapon === 'boleadeira') return `🪢 Boleadeira (${keyHint})`;
+  if (player.weapon === 'slingshot') return `🪃 Estilingue (${keyHint})`;
+  return '✊ Soco';
 }
 
 const ui = {
@@ -59,35 +92,34 @@ const ui = {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
   },
-  updateHud(player, room, floor = 1) {
-    heartsEl.innerHTML = '';
-    for (let i = 0; i < player.maxHp; i++) {
-      const span = document.createElement('span');
-      span.textContent = '♥';
-      if (player.hp >= i + 1) span.className = 'heart-full';
-      else if (player.hp >= i + 0.5) span.className = 'heart-half';
-      else span.className = 'heart-empty';
-      heartsEl.appendChild(span);
+  updateHud(playersOrPlayer, room, floor = 1, keys = 0) {
+    const players = Array.isArray(playersOrPlayer) ? playersOrPlayer : [playersOrPlayer];
+    const p1 = players[0];
+    const p2 = players[1] || null;
+    const isCoop = Boolean(p2);
+
+    p1Tag.classList.toggle('hidden', !isCoop);
+    p2Hud.classList.toggle('hidden', !isCoop);
+
+    renderHearts(heartsEl, p1);
+    weaponBadge.textContent = formatWeaponLabel(p1, 'Q');
+
+    if (p2) {
+      renderHearts(heartsP2El, p2);
+      weaponBadgeP2.textContent = formatWeaponLabel(p2, '5');
     }
-    weaponBadge.textContent =
-      player.weapon === 'boleadeira'
-        ? '🪢 Boleadeira (Q)'
-        : player.weapon === 'slingshot'
-          ? '🪃 Estilingue (Q)'
-          : '✊ Soco';
 
     if (btnWeaponIcon && btnWeaponText) {
       const iconMap = { punch: '✊', slingshot: '🪃', boleadeira: '🪢' };
       const nameMap = { punch: 'Soco', slingshot: 'Estilingue', boleadeira: 'Boleadeira' };
-      btnWeaponIcon.textContent = iconMap[player.weapon] || '✊';
-      btnWeaponText.textContent = nameMap[player.weapon] || 'Soco';
-      const unlockedCount =
-        1 + (player.hasSlingshot ? 1 : 0) + (player.hasBoleadeira ? 1 : 0);
+      btnWeaponIcon.textContent = iconMap[p1.weapon] || '✊';
+      btnWeaponText.textContent = nameMap[p1.weapon] || 'Soco';
+      const unlockedCount = 1 + (p1.hasSlingshot ? 1 : 0) + (p1.hasBoleadeira ? 1 : 0);
       btnWeapon.classList.toggle('has-multiple', unlockedCount > 1);
     }
 
-    keyBadge.textContent = `🔑 ${player.keys || 0}`;
-    lavaBadge.classList.toggle('hidden', !player.hasLavaBucket);
+    keyBadge.textContent = `🔑 ${keys || 0}`;
+    lavaBadge.classList.toggle('hidden', !players.some((p) => p.hasLavaBucket));
     roomTitle.textContent = `Fase ${floor} • ${room.title}`;
   },
   updateBossBar(boss) {
@@ -106,31 +138,54 @@ const ui = {
 
 const sprites = new SpriteBank();
 const engine = new GameEngine(canvas, minimap, sprites, ui);
+syncPcOnlyVisibility();
 
 sprites.load().then(() => {
   engine.startLoop();
 });
 
 document.getElementById('btn-start').addEventListener('click', () => {
-  engine.startNewRun();
+  engine.startNewRun(1);
 });
 
+if (btnStart2p) {
+  btnStart2p.addEventListener('click', () => {
+    if (isTouchDevice) return;
+    engine.startNewRun(2);
+  });
+}
+
 document.getElementById('btn-restart').addEventListener('click', () => {
-  engine.startNewRun();
+  engine.startNewRun(engine.playerCount);
+});
+
+document.getElementById('btn-menu').addEventListener('click', () => {
+  engine.running = false;
+  engine.ended = false;
+  hudEl.classList.add('hidden');
+  overlayEnd.classList.add('hidden');
+  overlayMenu.classList.remove('hidden');
+  syncTouchVisibility();
 });
 
 btnHudRestart.addEventListener('click', () => {
-  engine.startNewRun();
+  engine.startNewRun(engine.playerCount);
 });
 
 weaponBadge.addEventListener('click', () => {
-  engine.cycleWeapon();
+  engine.cycleWeapon(0);
 });
+
+if (weaponBadgeP2) {
+  weaponBadgeP2.addEventListener('click', () => {
+    engine.cycleWeapon(1);
+  });
+}
 
 btnWeapon.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
-  engine.cycleWeapon();
+  engine.cycleWeapon(0);
 });
 
 window.addEventListener(

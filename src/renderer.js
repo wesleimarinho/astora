@@ -32,7 +32,7 @@ export class SpriteBank {
     }
   }
 
-  drawFrame(ctx, id, animName, animTime, x, y, drawSize, flipX = false, flash = false) {
+  drawFrame(ctx, id, animName, animTime, x, y, drawSize, flipX = false, flash = false, extraFilter = '') {
     const spec = this.manifest?.[id];
     const img = this.images.get(id);
     if (!spec || !img) return false;
@@ -47,7 +47,10 @@ export class SpriteBank {
     ctx.save();
     ctx.translate(x, y);
     if (flipX) ctx.scale(-1, 1);
-    if (flash) ctx.filter = 'brightness(2.2) contrast(1.2)';
+    const filters = [];
+    if (extraFilter) filters.push(extraFilter);
+    if (flash) filters.push('brightness(2.2) contrast(1.2)');
+    if (filters.length > 0) ctx.filter = filters.join(' ');
     ctx.drawImage(
       img,
       sx,
@@ -348,7 +351,9 @@ function drawCustomEnemy(ctx, e) {
 }
 
 export function renderGame(ctx, state, sprites) {
-  const { room, player, enemies, projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
+  const { room, enemies, projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
+  const players = state.players || (state.player ? [state.player] : []);
+  const isCoop = players.length > 1;
 
   ctx.save();
   if (shake > 0) {
@@ -379,11 +384,16 @@ export function renderGame(ctx, state, sprites) {
   if (room.type === 'start') {
     ctx.save();
     ctx.fillStyle = 'rgba(243, 234, 216, 0.35)';
-    ctx.font = 'bold 18px "Comic Sans MS", sans-serif';
+    ctx.font = 'bold 17px "Comic Sans MS", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('WASD = Mover   |   Setas / Mouse = Atacar   |   Q = Trocar Arma', ROOM_W / 2, ROOM_H / 2 + 125);
-    ctx.font = '15px "Comic Sans MS", sans-serif';
-    ctx.fillText('Procure as salas secretas (portas douradas) e derrote a Mosca Gigante!', ROOM_W / 2, ROOM_H / 2 + 152);
+    if (isCoop) {
+      ctx.fillText('J1: WASD = Mover   |   IJKL / Mouse = Atacar   |   Q = Arma', ROOM_W / 2, ROOM_H / 2 + 122);
+      ctx.fillText('J2: Setas = Mover   |   4 8 6 2 = Atacar   |   5 = Arma', ROOM_W / 2, ROOM_H / 2 + 150);
+    } else {
+      ctx.fillText('WASD = Mover   |   IJKL / Mouse = Atacar   |   Q = Trocar Arma', ROOM_W / 2, ROOM_H / 2 + 125);
+      ctx.font = '15px "Comic Sans MS", sans-serif';
+      ctx.fillText('Procure as salas secretas (portas douradas) e derrote a Mosca Gigante!', ROOM_W / 2, ROOM_H / 2 + 152);
+    }
     ctx.restore();
   }
 
@@ -570,73 +580,133 @@ export function renderGame(ctx, state, sprites) {
     }
   }
 
-  // Player
-  if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.beginPath();
-    ctx.ellipse(player.x, player.y + 18, 17, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
+  // Players
+  const sortedPlayers = [...players].sort((a, b) => a.y - b.y);
+  for (const player of sortedPlayers) {
+    const isP2 = player.id === 2;
+    const accentColor = isP2 ? '#74c0fc' : '#f6c453';
 
-    let anim = 'idle';
-    let flip = false;
-    if (player.attackAnimTimer > 0) {
-      anim = player.attackAnimKind === 'slingshot' ? 'slingshot' : 'punch';
-      flip = player.aimX < -0.1;
-    } else if (player.moving) {
-      if (player.facing === 'up') anim = 'walk_up';
-      else if (player.facing === 'down') anim = 'walk_down';
-      else {
-        anim = 'walk_side';
-        flip = player.facing === 'left';
-      }
-    }
-
-    const drewPlayer = sprites.drawFrame(ctx, 'player', anim, player.animTime, player.x, player.y - 6, 86, flip, false);
-    if (!drewPlayer) {
-      ctx.fillStyle = '#e59a38';
+    if (player.dead) {
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = '#2d2724';
       ctx.strokeStyle = '#0b0908';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.ellipse(player.x, player.y + 8, 18, 9, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    }
-
-    // Punch smear arc
-    if (player.attackAnimTimer > 0 && player.attackAnimKind === 'punch') {
-      const ang = Math.atan2(player.aimY, player.aimX);
-      ctx.save();
-      ctx.translate(player.x + player.aimX * 34, player.y + player.aimY * 34);
-      ctx.rotate(ang);
-      ctx.strokeStyle = '#fff3d6';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, -0.8, 0.8);
-      ctx.stroke();
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('💀', player.x, player.y + 4);
+      ctx.font = 'bold 12px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = accentColor;
+      ctx.fillText(`${player.label} Caído`, player.x, player.y - 16);
       ctx.restore();
+      continue;
     }
 
-    // Subtle aim direction chevron
-    const aimLen = Math.hypot(player.aimX, player.aimY);
-    if (aimLen > 0.1) {
-      const ux = player.aimX / aimLen;
-      const uy = player.aimY / aimLen;
-      const ang = Math.atan2(uy, ux);
-      ctx.save();
-      ctx.translate(player.x + ux * 32, player.y + uy * 32);
-      ctx.rotate(ang);
-      ctx.fillStyle = 'rgba(246, 196, 83, 0.72)';
-      ctx.strokeStyle = 'rgba(11, 9, 8, 0.85)';
-      ctx.lineWidth = 2;
+    if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
       ctx.beginPath();
-      ctx.moveTo(7, 0);
-      ctx.lineTo(-4, -5);
-      ctx.lineTo(-2, 0);
-      ctx.lineTo(-4, 5);
-      ctx.closePath();
+      ctx.ellipse(player.x, player.y + 18, 17, 7, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+
+      if (isCoop) {
+        ctx.save();
+        ctx.strokeStyle = isP2 ? 'rgba(77, 171, 247, 0.78)' : 'rgba(246, 196, 83, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(player.x, player.y + 18, 20, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      let anim = 'idle';
+      let flip = false;
+      if (player.attackAnimTimer > 0) {
+        anim = player.attackAnimKind === 'slingshot' ? 'slingshot' : 'punch';
+        flip = player.aimX < -0.1;
+      } else if (player.moving) {
+        if (player.facing === 'up') anim = 'walk_up';
+        else if (player.facing === 'down') anim = 'walk_down';
+        else {
+          anim = 'walk_side';
+          flip = player.facing === 'left';
+        }
+      }
+
+      const extraFilter = isP2 ? 'hue-rotate(175deg) saturate(1.15)' : '';
+      const drewPlayer = sprites.drawFrame(
+        ctx,
+        'player',
+        anim,
+        player.animTime,
+        player.x,
+        player.y - 6,
+        86,
+        flip,
+        false,
+        extraFilter
+      );
+      if (!drewPlayer) {
+        ctx.fillStyle = isP2 ? '#4dabf7' : '#e59a38';
+        ctx.strokeStyle = '#0b0908';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Punch smear arc
+      if (player.attackAnimTimer > 0 && player.attackAnimKind === 'punch') {
+        const ang = Math.atan2(player.aimY, player.aimX);
+        ctx.save();
+        ctx.translate(player.x + player.aimX * 34, player.y + player.aimY * 34);
+        ctx.rotate(ang);
+        ctx.strokeStyle = isP2 ? '#d0ebff' : '#fff3d6';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, -0.8, 0.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Subtle aim direction chevron
+      const aimLen = Math.hypot(player.aimX, player.aimY);
+      if (aimLen > 0.1) {
+        const ux = player.aimX / aimLen;
+        const uy = player.aimY / aimLen;
+        const ang = Math.atan2(uy, ux);
+        ctx.save();
+        ctx.translate(player.x + ux * 32, player.y + uy * 32);
+        ctx.rotate(ang);
+        ctx.fillStyle = isP2 ? 'rgba(116, 192, 252, 0.8)' : 'rgba(246, 196, 83, 0.72)';
+        ctx.strokeStyle = 'rgba(11, 9, 8, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(7, 0);
+        ctx.lineTo(-4, -5);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (isCoop) {
+        ctx.save();
+        ctx.font = 'bold 12px "Comic Sans MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0b0908';
+        ctx.lineWidth = 3;
+        ctx.strokeText(player.label, player.x, player.y - 42);
+        ctx.fillStyle = accentColor;
+        ctx.fillText(player.label, player.x, player.y - 42);
+        ctx.restore();
+      }
     }
   }
 

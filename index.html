@@ -18,9 +18,17 @@
   <div id="app">
     <header id="hud" class="hud hidden">
       <div class="hud-left">
-        <div id="hearts" class="hearts" aria-label="Vida"></div>
+        <div class="player-hud-row">
+          <span id="p1-tag" class="player-tag player-tag-p1 hidden">J1</span>
+          <div id="hearts" class="hearts" aria-label="Vida Jogador 1"></div>
+          <button id="weapon-badge" class="badge badge-btn" type="button" title="Trocar arma J1 (Q)">✊ Soco</button>
+        </div>
+        <div id="p2-hud" class="player-hud-row hidden">
+          <span class="player-tag player-tag-p2">J2</span>
+          <div id="hearts-p2" class="hearts" aria-label="Vida Jogador 2"></div>
+          <button id="weapon-badge-p2" class="badge badge-btn" type="button" title="Trocar arma J2 (5)">✊ Soco</button>
+        </div>
         <div class="gear-row">
-          <button id="weapon-badge" class="badge badge-btn" type="button" title="Trocar arma (Q)">✊ Soco</button>
           <span id="key-badge" class="badge">🔑 0</span>
           <span id="lava-badge" class="badge hidden">🪣 Balde de Lava</span>
         </div>
@@ -48,14 +56,14 @@
           <h1>ASTORA</h1>
           <p class="subtitle">Um menino, uma prisão desenhada à mão e uma mosca gigante no fim do corredor.</p>
           <div class="controls-box">
-            <div><strong>WASD</strong> — Mover</div>
-            <div><strong>Setas ou Mouse</strong> — Atacar (Soco / Estilingue)</div>
-            <div><strong>Q</strong> — Trocar arma (quando tiver Estilingue)</div>
+            <div><strong>J1 (PC): WASD</strong> — Mover | <strong>IJKL ou Mouse</strong> — Atacar | <strong>Q</strong> — Arma</div>
+            <div id="p2-menu-controls" class="pc-only"><strong>J2 (PC Co-op): Setas</strong> — Mover | <strong>4 8 6 2</strong> — Atacar | <strong>5</strong> — Arma</div>
             <div><strong>R</strong> — Nova Run (mapa aleatório)</div>
             <div><strong>Celular</strong> — Analógico esq. move, dir. mira/ataca (ou usa direção do jogador)</div>
           </div>
           <div class="menu-actions">
-            <button id="btn-start" class="btn-primary">Começar Fuga</button>
+            <button id="btn-start" class="btn-primary">Começar Fuga (1J)</button>
+            <button id="btn-start-2p" class="btn-primary btn-coop pc-only">2 Jogadores (Co-op)</button>
             <a href="tools/sprite-studio.html" target="_blank" class="btn-secondary">Estúdio 3D de Sprites</a>
           </div>
         </div>
@@ -67,6 +75,7 @@
           <p id="end-desc" class="subtitle"></p>
           <div class="menu-actions">
             <button id="btn-restart" class="btn-primary">Jogar Novamente (R)</button>
+            <button id="btn-menu" class="btn-secondary">Menu Principal</button>
           </div>
         </div>
       </div>

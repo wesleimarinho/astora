@@ -52,6 +52,7 @@ export class GameEngine {
     };
     this.running = false;
     this.ended = false;
+    this.playerCount = 1;
     this.lastTime = 0;
 
     this.state = null;
@@ -71,14 +72,15 @@ export class GameEngine {
     this.touchInput.aimUsingStick = usingStick;
   }
 
-  cycleWeapon() {
+  cycleWeapon(playerIdx = 0) {
     if (!this.running || this.ended || !this.state) return;
-    const p = this.state.player;
+    const p = this.state.players[playerIdx];
+    if (!p || p.dead) return;
     const unlocked = ['punch'];
     if (p.hasSlingshot) unlocked.push('slingshot');
     if (p.hasBoleadeira) unlocked.push('boleadeira');
     if (unlocked.length <= 1) {
-      this.ui.showToast('Você só tem o Soco ainda!');
+      this.ui.showToast(`${this.state.players.length > 1 ? `${p.label}: ` : ''}Você só tem o Soco ainda!`);
       return;
     }
     const nextIdx = (unlocked.indexOf(p.weapon) + 1) % unlocked.length;
@@ -89,27 +91,63 @@ export class GameEngine {
       slingshot: 'Arma: Estilingue',
       boleadeira: 'Arma: Boleadeira'
     };
-    this.ui.showToast(names[p.weapon]);
+    const prefix = this.state.players.length > 1 ? `${p.label} • ` : '';
+    this.ui.showToast(prefix + names[p.weapon]);
   }
 
-  _hasArrowAim() {
+  _hasP1AimKey() {
     return (
-      this.keys.has('ArrowUp') ||
-      this.keys.has('ArrowDown') ||
-      this.keys.has('ArrowLeft') ||
-      this.keys.has('ArrowRight')
+      this.keys.has('KeyI') ||
+      this.keys.has('KeyJ') ||
+      this.keys.has('KeyK') ||
+      this.keys.has('KeyL')
+    );
+  }
+
+  _hasP2AimKey() {
+    return (
+      this.keys.has('Numpad8') ||
+      this.keys.has('Numpad2') ||
+      this.keys.has('Numpad4') ||
+      this.keys.has('Numpad6') ||
+      this.keys.has('Digit8') ||
+      this.keys.has('Digit2') ||
+      this.keys.has('Digit4') ||
+      this.keys.has('Digit6')
     );
   }
 
   _bindInputs() {
+    const preventScrollCodes = new Set([
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Numpad2',
+      'Numpad4',
+      'Numpad6',
+      'Numpad8'
+    ]);
+
     window.addEventListener('keydown', (e) => {
       const code = e.code;
+      if (this.running && !this.ended && preventScrollCodes.has(code)) {
+        e.preventDefault();
+      }
       this.keys.add(code);
       if (code === 'KeyQ' && this.running && !this.ended) {
-        this.cycleWeapon();
+        this.cycleWeapon(0);
+      }
+      if (
+        (code === 'Numpad5' || code === 'Digit5' || code === 'Numpad0' || code === 'Digit0') &&
+        this.running &&
+        !this.ended &&
+        this.state?.players.length > 1
+      ) {
+        this.cycleWeapon(1);
       }
       if (code === 'KeyR' && (this.running || this.ended)) {
-        this.startNewRun();
+        this.startNewRun(this.playerCount);
       }
     });
 
@@ -143,7 +181,10 @@ export class GameEngine {
     });
   }
 
-  startNewRun() {
+  startNewRun(playerCount = this.playerCount) {
+    const count = playerCount === 2 ? 2 : 1;
+    this.playerCount = count;
+
     const floor = 1;
     const dungeon = generateDungeon(floor);
     for (const r of dungeon.rooms.values()) {
@@ -151,11 +192,22 @@ export class GameEngine {
     }
     const startRoom = dungeon.rooms.get(dungeon.currentKey);
 
+    const players =
+      count === 2
+        ? [
+            createPlayer(ROOM_W / 2 - 26, ROOM_H / 2, 1),
+            createPlayer(ROOM_W / 2 + 26, ROOM_H / 2, 2)
+          ]
+        : [createPlayer(ROOM_W / 2, ROOM_H / 2, 1)];
+
     this.state = {
       floor,
       dungeon,
       room: startRoom,
-      player: createPlayer(ROOM_W / 2, ROOM_H / 2),
+      player: players[0],
+      players,
+      playerCount: count,
+      keys: 0,
       enemies: [],
       projectiles: [],
       lavaPools: [],
@@ -193,8 +245,25 @@ export class GameEngine {
     this.state.lavaPools = [];
     this.state.particles = [];
     this.state.floatTexts = [];
-    this.state.player.x = ROOM_W / 2;
-    this.state.player.y = ROOM_H / 2;
+
+    const players = this.state.players;
+    if (players.length === 2) {
+      players[0].x = ROOM_W / 2 - 26;
+      players[0].y = ROOM_H / 2;
+      players[1].x = ROOM_W / 2 + 26;
+      players[1].y = ROOM_H / 2;
+    } else {
+      players[0].x = ROOM_W / 2;
+      players[0].y = ROOM_H / 2;
+    }
+
+    for (const p of players) {
+      if (p.dead) {
+        p.dead = false;
+        p.hp = Math.max(2, Math.ceil(p.maxHp / 2));
+        p.invulnTimer = 1.2;
+      }
+    }
 
     sfx.descend();
     this.ui.showToast(`Fase ${floor} — Masmorra mais profunda e perigosa!`);
@@ -216,15 +285,25 @@ export class GameEngine {
     requestAnimationFrame(tick);
   }
 
-  _findSafeSpawnPos(room, enemy, player, placed, minDist) {
-    if (Math.hypot(enemy.x - player.x, enemy.y - player.y) >= minDist) {
+  _minDistToPlayers(x, y, players) {
+    let minD = Infinity;
+    for (const p of players) {
+      if (p.dead) continue;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < minD) minD = d;
+    }
+    return minD === Infinity ? 0 : minD;
+  }
+
+  _findSafeSpawnPos(room, enemy, players, placed, minDist) {
+    if (this._minDistToPlayers(enemy.x, enemy.y, players) >= minDist) {
       return { x: enemy.x, y: enemy.y };
     }
     const pad = WALL_T + enemy.radius + 14;
     const candidates = [];
     for (let x = pad; x <= ROOM_W - pad; x += TILE_SIZE) {
       for (let y = pad; y <= ROOM_H - pad; y += TILE_SIZE) {
-        const distPlayer = Math.hypot(x - player.x, y - player.y);
+        const distPlayer = this._minDistToPlayers(x, y, players);
         if (distPlayer < minDist) continue;
         if (!enemy.flying && room.obstacles.some((ob) => circleRectCollide(x, y, enemy.radius + 4, ob))) {
           continue;
@@ -241,8 +320,8 @@ export class GameEngine {
     return top[Math.floor(Math.random() * top.length)];
   }
 
-  _enterRoom(dir) {
-    const { dungeon, player } = this.state;
+  _enterRoom(dir, triggerPlayer = this.state.player) {
+    const { dungeon, players } = this.state;
     const cur = this.state.room;
     const offsets = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
     const [dx, dy] = offsets[dir];
@@ -251,12 +330,12 @@ export class GameEngine {
     if (!nextRoom) return false;
 
     if (nextRoom.locked) {
-      if (player.keys > 0) {
-        player.keys -= 1;
+      if (this.state.keys > 0) {
+        this.state.keys -= 1;
         nextRoom.locked = false;
         sfx.door();
         this.ui.showToast('Sala Secreta destrancada! (-1 Chave)');
-        this._addFloatText(player.x, player.y - player.radius - 8, '-1 Chave', '#ffd56b');
+        this._addFloatText(triggerPlayer.x, triggerPlayer.y - triggerPlayer.radius - 8, '-1 Chave', '#ffd56b');
       } else {
         if (this._lockToastCooldown <= 0) {
           this.ui.showToast('Sala Secreta trancada! Encontre uma chave.');
@@ -274,17 +353,34 @@ export class GameEngine {
     this.state.particles = [];
     this.state.enemies = [];
 
-    if (dir === 'N') { player.x = ROOM_W / 2; player.y = ROOM_H - WALL_T - 34; }
-    else if (dir === 'S') { player.x = ROOM_W / 2; player.y = WALL_T + 34; }
-    else if (dir === 'W') { player.x = ROOM_W - WALL_T - 34; player.y = ROOM_H / 2; }
-    else { player.x = WALL_T + 34; player.y = ROOM_H / 2; }
+    const isCoop = players.length > 1;
+    players.forEach((p, idx) => {
+      const spread = isCoop ? (idx === 0 ? -20 : 20) : 0;
+      if (dir === 'N') {
+        p.x = ROOM_W / 2 + spread;
+        p.y = ROOM_H - WALL_T - 34;
+      } else if (dir === 'S') {
+        p.x = ROOM_W / 2 + spread;
+        p.y = WALL_T + 34;
+      } else if (dir === 'W') {
+        p.x = ROOM_W - WALL_T - 34;
+        p.y = ROOM_H / 2 + spread;
+      } else {
+        p.x = WALL_T + 34;
+        p.y = ROOM_H / 2 + spread;
+      }
+    });
 
     if (!nextRoom.cleared && nextRoom.spawns.length > 0) {
-      const minSpawnDist = TILE_SIZE * 2 + player.radius + 24;
+      const minSpawnDist = TILE_SIZE * 2 + players[0].radius + 24;
       const placed = [];
       for (const s of nextRoom.spawns) {
         const enemy = createEnemy(s.kind, s.x, s.y, this.state.floor);
-        const safe = this._findSafeSpawnPos(nextRoom, enemy, player, placed, minSpawnDist);
+        if (isCoop) {
+          enemy.hp = Math.round(enemy.hp * 1.35);
+          enemy.maxHp = enemy.hp;
+        }
+        const safe = this._findSafeSpawnPos(nextRoom, enemy, players, placed, minSpawnDist);
         enemy.x = safe.x;
         enemy.y = safe.y;
         placed.push(enemy);
@@ -331,39 +427,184 @@ export class GameEngine {
     this._spawnParticles(enemy.x, enemy.y, '#e2453c', 5);
   }
 
-  _damagePlayer(dmg) {
-    const p = this.state.player;
-    if (p.invulnTimer > 0) return;
+  _reviveFallenPlayers(hpAmount = 2) {
+    let revived = false;
+    for (const p of this.state.players) {
+      if (p.dead) {
+        p.dead = false;
+        p.hp = Math.min(p.maxHp, hpAmount);
+        p.invulnTimer = 1.25;
+        revived = true;
+        this._spawnParticles(p.x, p.y, '#8ce99a', 14);
+        this._addFloatText(p.x, p.y - p.radius - 10, `${p.label} Revivido!`, '#8ce99a');
+      }
+    }
+    if (revived) this._syncHud();
+  }
+
+  _getNearestAlivePlayer(x, y) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const p of this.state.players) {
+      if (p.dead) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best || this.state.players[0];
+  }
+
+  _damagePlayer(p, dmg) {
+    if (!p || p.dead || p.invulnTimer > 0) return;
     p.hp = Math.max(0, p.hp - dmg);
     p.invulnTimer = 0.95;
     this.state.shake = 10;
     sfx.hurt();
     this._spawnParticles(p.x, p.y, '#e2453c', 8);
-    this._syncHud();
 
     if (p.hp <= 0) {
-      this.ended = true;
-      this.ui.showEnd(
-        'VOCÊ CAIU NA PRISÃO',
-        `Fase: ${this.state.floor} | Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
-        false
+      p.dead = true;
+      const allDead = this.state.players.every((pl) => pl.dead);
+      this._syncHud();
+      if (allDead) {
+        this.ended = true;
+        const title = this.state.players.length > 1 ? 'VOCÊS CAÍRAM NA PRISÃO' : 'VOCÊ CAIU NA PRISÃO';
+        this.ui.showEnd(
+          title,
+          `Fase: ${this.state.floor} | Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
+          false
+        );
+      } else {
+        this.ui.showToast(`${p.label} caiu! Limpe a sala para revivê-lo!`);
+      }
+      return;
+    }
+
+    this._syncHud();
+  }
+
+  _getPlayerMoveInput(p) {
+    let mx = p.id === 1 ? this.touchInput.moveX : 0;
+    let my = p.id === 1 ? this.touchInput.moveY : 0;
+    if (p.id === 1) {
+      if (this.keys.has('KeyW')) my -= 1;
+      if (this.keys.has('KeyS')) my += 1;
+      if (this.keys.has('KeyA')) mx -= 1;
+      if (this.keys.has('KeyD')) mx += 1;
+    } else {
+      if (this.keys.has('ArrowUp')) my -= 1;
+      if (this.keys.has('ArrowDown')) my += 1;
+      if (this.keys.has('ArrowLeft')) mx -= 1;
+      if (this.keys.has('ArrowRight')) mx += 1;
+    }
+    return { mx, my };
+  }
+
+  _getPlayerAimInput(p) {
+    let ax = 0;
+    let ay = 0;
+    if (p.id === 1) {
+      if (this.keys.has('KeyI')) ay -= 1;
+      if (this.keys.has('KeyK')) ay += 1;
+      if (this.keys.has('KeyJ')) ax -= 1;
+      if (this.keys.has('KeyL')) ax += 1;
+    } else {
+      if (this.keys.has('Numpad8') || this.keys.has('Digit8')) ay -= 1;
+      if (this.keys.has('Numpad2') || this.keys.has('Digit2')) ay += 1;
+      if (this.keys.has('Numpad4') || this.keys.has('Digit4')) ax -= 1;
+      if (this.keys.has('Numpad6') || this.keys.has('Digit6')) ax += 1;
+    }
+
+    if (ax !== 0 || ay !== 0) {
+      const d = Math.hypot(ax, ay) || 1;
+      return { wantsAttack: true, ax: ax / d, ay: ay / d };
+    }
+
+    if (p.id === 1 && this.touchInput.aimActive) {
+      if (this.touchInput.aimUsingStick) {
+        return { wantsAttack: true, ax: this.touchInput.aimX, ay: this.touchInput.aimY };
+      }
+      return { wantsAttack: true, ax: p.aimX, ay: p.aimY };
+    }
+
+    if (p.id === 1 && this.mouse.down) {
+      const dx = this.mouse.x - p.x;
+      const dy = this.mouse.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      return { wantsAttack: true, ax: dx / d, ay: dy / d };
+    }
+
+    return { wantsAttack: false, ax: 0, ay: 0 };
+  }
+
+  _performPlayerAttack(p, ax, ay, enemies, projectiles) {
+    p.aimX = ax;
+    p.aimY = ay;
+    if (p.weapon === 'boleadeira' && p.hasBoleadeira) {
+      p.attackCd = 0.42;
+      p.attackAnimTimer = 0.24;
+      p.attackAnimKind = 'slingshot';
+      sfx.slingshot();
+      const baseAng = Math.atan2(ay, ax);
+      for (let k = -1; k <= 1; k++) {
+        const a = baseAng + k * 0.22;
+        projectiles.push(
+          createProjectile({
+            x: p.x + Math.cos(a) * 18,
+            y: p.y + Math.sin(a) * 18,
+            vx: Math.cos(a) * 500,
+            vy: Math.sin(a) * 500,
+            radius: 7,
+            damage: 2,
+            fromPlayer: true,
+            kind: 'pebble',
+            life: 1.05
+          })
+        );
+      }
+    } else if (p.weapon === 'slingshot' && p.hasSlingshot) {
+      p.attackCd = 0.28;
+      p.attackAnimTimer = 0.22;
+      p.attackAnimKind = 'slingshot';
+      sfx.slingshot();
+      projectiles.push(
+        createProjectile({
+          x: p.x + ax * 18,
+          y: p.y + ay * 18,
+          vx: ax * 520,
+          vy: ay * 520,
+          radius: 7,
+          damage: 2,
+          fromPlayer: true,
+          kind: 'pebble',
+          life: 1.15
+        })
       );
+    } else {
+      p.attackCd = 0.32;
+      p.attackAnimTimer = 0.22;
+      p.attackAnimKind = 'punch';
+      sfx.punch();
+      const hitX = p.x + ax * 42;
+      const hitY = p.y + ay * 42;
+      for (const e of enemies) {
+        if (Math.hypot(e.x - hitX, e.y - hitY) <= e.radius + 38) {
+          this._damageEnemy(e, 2, ax * 260, ay * 260);
+        }
+      }
     }
   }
 
-  update(dt) {
-    const { player, room, enemies, projectiles, lavaPools, particles, floatTexts } = this.state;
-    this.state.shake = Math.max(0, this.state.shake - dt * 28);
-    this._lockToastCooldown = Math.max(0, this._lockToastCooldown - dt);
+  _updatePlayer(p, dt, room, enemies, projectiles, lavaPools) {
+    if (p.dead) {
+      p.moving = false;
+      p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+      return false;
+    }
 
-    // 1. Player movement (WASD + Touch joystick)
-    let mx = this.touchInput.moveX;
-    let my = this.touchInput.moveY;
-    if (this.keys.has('KeyW')) my -= 1;
-    if (this.keys.has('KeyS')) my += 1;
-    if (this.keys.has('KeyA')) mx -= 1;
-    if (this.keys.has('KeyD')) mx += 1;
-
+    let { mx, my } = this._getPlayerMoveInput(p);
     const moveLen = Math.hypot(mx, my);
     if (moveLen > 0.01) {
       if (moveLen > 1) {
@@ -372,198 +613,157 @@ export class GameEngine {
       }
       const normX = mx / (moveLen > 1 ? 1 : moveLen);
       const normY = my / (moveLen > 1 ? 1 : moveLen);
-      player.moving = true;
-      if (Math.abs(mx) > Math.abs(my)) player.facing = mx < 0 ? 'left' : 'right';
-      else player.facing = my < 0 ? 'up' : 'down';
+      p.moving = true;
+      if (Math.abs(mx) > Math.abs(my)) p.facing = mx < 0 ? 'left' : 'right';
+      else p.facing = my < 0 ? 'up' : 'down';
 
-      // Default aim follows player's movement direction when aim stick/arrows/mouse aren't active
-      if (!this.touchInput.aimActive && !this.mouse.down && !this._hasArrowAim()) {
-        player.aimX = normX;
-        player.aimY = normY;
+      const manualAimActive =
+        p.id === 1
+          ? this.touchInput.aimActive || this.mouse.down || this._hasP1AimKey()
+          : this._hasP2AimKey();
+      if (!manualAimActive) {
+        p.aimX = normX;
+        p.aimY = normY;
       }
     } else {
-      player.moving = false;
+      p.moving = false;
     }
 
-    const prevX = player.x;
-    const prevY = player.y;
-    player.x += mx * player.speed * dt;
-    player.y += my * player.speed * dt;
+    const prevX = p.x;
+    const prevY = p.y;
+    p.x += mx * p.speed * dt;
+    p.y += my * p.speed * dt;
 
-    // Lava trail passive
-    if (player.hasLavaBucket) {
-      player.lavaDistAcc += Math.hypot(player.x - prevX, player.y - prevY);
-      if (player.lavaDistAcc >= 28) {
-        player.lavaDistAcc = 0;
+    if (p.hasLavaBucket) {
+      p.lavaDistAcc += Math.hypot(p.x - prevX, p.y - prevY);
+      if (p.lavaDistAcc >= 28) {
+        p.lavaDistAcc = 0;
         lavaPools.push(createLavaPool(prevX, prevY));
       }
     }
 
-    // Room door check before clamping to walls
     const canExit = room.cleared && enemies.length === 0;
     if (canExit) {
       const halfDoor = DOOR_W / 2 + 4;
-      const triggerDist = WALL_T + player.radius + 3;
-      if (room.doors.N && my < 0 && player.y <= triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
-        if (this._enterRoom('N')) return;
+      const triggerDist = WALL_T + p.radius + 3;
+      if (room.doors.N && my < 0 && p.y <= triggerDist && Math.abs(p.x - ROOM_W / 2) < halfDoor) {
+        if (this._enterRoom('N', p)) return true;
       }
-      if (room.doors.S && my > 0 && player.y >= ROOM_H - triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
-        if (this._enterRoom('S')) return;
+      if (room.doors.S && my > 0 && p.y >= ROOM_H - triggerDist && Math.abs(p.x - ROOM_W / 2) < halfDoor) {
+        if (this._enterRoom('S', p)) return true;
       }
-      if (room.doors.W && mx < 0 && player.x <= triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
-        if (this._enterRoom('W')) return;
+      if (room.doors.W && mx < 0 && p.x <= triggerDist && Math.abs(p.y - ROOM_H / 2) < halfDoor) {
+        if (this._enterRoom('W', p)) return true;
       }
-      if (room.doors.E && mx > 0 && player.x >= ROOM_W - triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
-        if (this._enterRoom('E')) return;
+      if (room.doors.E && mx > 0 && p.x >= ROOM_W - triggerDist && Math.abs(p.y - ROOM_H / 2) < halfDoor) {
+        if (this._enterRoom('E', p)) return true;
       }
     }
 
-    player.x = clamp(player.x, WALL_T + player.radius, ROOM_W - WALL_T - player.radius);
-    player.y = clamp(player.y, WALL_T + player.radius, ROOM_H - WALL_T - player.radius);
-    resolveObstacles(player, room.obstacles);
+    p.x = clamp(p.x, WALL_T + p.radius, ROOM_W - WALL_T - p.radius);
+    p.y = clamp(p.y, WALL_T + p.radius, ROOM_H - WALL_T - p.radius);
+    resolveObstacles(p, room.obstacles);
 
-    player.animTime += dt;
-    player.attackCd = Math.max(0, player.attackCd - dt);
-    player.attackAnimTimer = Math.max(0, player.attackAnimTimer - dt);
-    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    p.animTime += dt;
+    p.attackCd = Math.max(0, p.attackCd - dt);
+    p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+    p.invulnTimer = Math.max(0, p.invulnTimer - dt);
 
-    // 2. Player attack (Arrow keys, Touch aim stick, or Mouse)
-    let ax = 0;
-    let ay = 0;
-    if (this.keys.has('ArrowUp')) ay -= 1;
-    if (this.keys.has('ArrowDown')) ay += 1;
-    if (this.keys.has('ArrowLeft')) ax -= 1;
-    if (this.keys.has('ArrowRight')) ax += 1;
-
-    let wantsAttack = ax !== 0 || ay !== 0;
-    if (wantsAttack) {
-      const d = Math.hypot(ax, ay) || 1;
-      ax /= d;
-      ay /= d;
-    } else if (this.touchInput.aimActive) {
-      wantsAttack = true;
-      if (this.touchInput.aimUsingStick) {
-        ax = this.touchInput.aimX;
-        ay = this.touchInput.aimY;
-      } else {
-        // Aim stick touched without directional drag: attack in player's direction
-        ax = player.aimX;
-        ay = player.aimY;
-      }
-    } else if (this.mouse.down) {
-      const dx = this.mouse.x - player.x;
-      const dy = this.mouse.y - player.y;
-      const d = Math.hypot(dx, dy) || 1;
-      ax = dx / d;
-      ay = dy / d;
-      wantsAttack = true;
+    const { wantsAttack, ax, ay } = this._getPlayerAimInput(p);
+    if (wantsAttack && p.attackCd <= 0) {
+      this._performPlayerAttack(p, ax, ay, enemies, projectiles);
     }
 
-    if (wantsAttack && player.attackCd <= 0) {
-      player.aimX = ax;
-      player.aimY = ay;
-      if (player.weapon === 'boleadeira' && player.hasBoleadeira) {
-        player.attackCd = 0.42;
-        player.attackAnimTimer = 0.24;
-        player.attackAnimKind = 'slingshot';
-        sfx.slingshot();
-        const baseAng = Math.atan2(ay, ax);
-        for (let k = -1; k <= 1; k++) {
-          const a = baseAng + k * 0.22;
-          const vx = Math.cos(a) * 500;
-          const vy = Math.sin(a) * 500;
-          projectiles.push(
-            createProjectile({
-              x: player.x + Math.cos(a) * 18,
-              y: player.y + Math.sin(a) * 18,
-              vx,
-              vy,
-              radius: 7,
-              damage: 2,
-              fromPlayer: true,
-              kind: 'pebble',
-              life: 1.05
-            })
-          );
-        }
-      } else if (player.weapon === 'slingshot' && player.hasSlingshot) {
-        player.attackCd = 0.28;
-        player.attackAnimTimer = 0.22;
-        player.attackAnimKind = 'slingshot';
-        sfx.slingshot();
-        projectiles.push(
-          createProjectile({
-            x: player.x + ax * 18,
-            y: player.y + ay * 18,
-            vx: ax * 520,
-            vy: ay * 520,
-            radius: 7,
-            damage: 2,
-            fromPlayer: true,
-            kind: 'pebble',
-            life: 1.15
-          })
-        );
-      } else {
-        player.attackCd = 0.32;
-        player.attackAnimTimer = 0.22;
-        player.attackAnimKind = 'punch';
-        sfx.punch();
-        const hitX = player.x + ax * 42;
-        const hitY = player.y + ay * 42;
-        for (const e of enemies) {
-          const dist = Math.hypot(e.x - hitX, e.y - hitY);
-          if (dist <= e.radius + 38) {
-            this._damageEnemy(e, 2, ax * 260, ay * 260);
-          }
-        }
+    return false;
+  }
+
+  update(dt) {
+    const { players, room, enemies, projectiles, lavaPools, particles, floatTexts } = this.state;
+    this.state.shake = Math.max(0, this.state.shake - dt * 28);
+    this._lockToastCooldown = Math.max(0, this._lockToastCooldown - dt);
+
+    // 1 & 2. Update all players (movement, doors, attacks)
+    for (const p of players) {
+      if (this._updatePlayer(p, dt, room, enemies, projectiles, lavaPools)) {
+        return;
       }
     }
 
     // 3. Trapdoor check (descend to next floor)
     if (room.trapdoor) {
       room.trapdoor.cooldown = Math.max(0, room.trapdoor.cooldown - dt);
-      if (
-        room.trapdoor.cooldown <= 0 &&
-        Math.hypot(player.x - room.trapdoor.x, player.y - room.trapdoor.y) <
-          player.radius + room.trapdoor.radius - 8
-      ) {
-        this._nextFloor();
-        return;
+      if (room.trapdoor.cooldown <= 0) {
+        const stepped = players.some(
+          (p) =>
+            !p.dead &&
+            Math.hypot(p.x - room.trapdoor.x, p.y - room.trapdoor.y) < p.radius + room.trapdoor.radius - 8
+        );
+        if (stepped) {
+          this._nextFloor();
+          return;
+        }
       }
     }
 
     // 4. Pickups
     for (let i = room.pickups.length - 1; i >= 0; i--) {
       const pk = room.pickups[i];
-      if (Math.hypot(player.x - pk.x, player.y - pk.y) < player.radius + 24) {
-        sfx.pickup();
-        if (pk.kind === 'slingshot') {
-          player.hasSlingshot = true;
-          player.weapon = 'slingshot';
-          this.ui.showToast('Você achou um ESTILINGUE! (Q para trocar)');
-        } else if (pk.kind === 'boleadeira') {
-          player.hasBoleadeira = true;
-          player.weapon = 'boleadeira';
-          this.ui.showToast('Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)');
-        } else if (pk.kind === 'lava_bucket') {
-          player.hasLavaBucket = true;
-          this.ui.showToast('Você achou o BALDE DE LAVA! Deixe rastro de fogo!');
-        } else if (pk.kind === 'max_heart') {
-          player.maxHp += 1;
-          player.hp = Math.min(player.maxHp, player.hp + 2);
-          this.ui.showToast('+1 Coração Máximo!');
-        } else if (pk.kind === 'heart') {
-          player.hp = Math.min(player.maxHp, player.hp + 2);
-          this.ui.showToast('+2 Corações!');
-        } else if (pk.kind === 'key') {
-          player.keys += 1;
-          this.ui.showToast('Você achou uma CHAVE! Use em uma porta dourada!');
-          this._addFloatText(player.x, player.y - player.radius - 8, '+1 Chave', '#ffd56b');
+      const picker = players.find((p) => !p.dead && Math.hypot(p.x - pk.x, p.y - pk.y) < p.radius + 24);
+      if (!picker) continue;
+
+      sfx.pickup();
+      if (pk.kind === 'slingshot') {
+        for (const p of players) {
+          p.hasSlingshot = true;
+          if (p === picker || p.weapon === 'punch') p.weapon = 'slingshot';
         }
-        room.pickups.splice(i, 1);
-        this._syncHud();
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam um ESTILINGUE! (Q / 5 para trocar)'
+            : 'Você achou um ESTILINGUE! (Q para trocar)'
+        );
+      } else if (pk.kind === 'boleadeira') {
+        for (const p of players) {
+          p.hasBoleadeira = true;
+          if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'boleadeira';
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam a BOLEADEIRA! Atira 3 pedras! (Q / 5)'
+            : 'Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)'
+        );
+      } else if (pk.kind === 'lava_bucket') {
+        for (const p of players) {
+          p.hasLavaBucket = true;
+        }
+        this.ui.showToast('Vocês acharam o BALDE DE LAVA! Deixe rastro de fogo!');
+      } else if (pk.kind === 'max_heart') {
+        picker.maxHp += 1;
+        picker.hp = Math.min(picker.maxHp, picker.hp + 2);
+        this.ui.showToast(`${players.length > 1 ? `${picker.label}: ` : ''}+1 Coração Máximo!`);
+      } else if (pk.kind === 'heart') {
+        const injuredOther = players.find((p) => p !== picker && !p.dead && p.hp < p.maxHp);
+        const deadOther = players.find((p) => p !== picker && p.dead);
+        if (picker.hp < picker.maxHp) {
+          picker.hp = Math.min(picker.maxHp, picker.hp + 2);
+          this.ui.showToast(`${players.length > 1 ? `${picker.label}: ` : ''}+2 Corações!`);
+        } else if (deadOther) {
+          this._reviveFallenPlayers(2);
+          this.ui.showToast(`${deadOther.label} foi revivido pelo coração!`);
+        } else if (injuredOther) {
+          injuredOther.hp = Math.min(injuredOther.maxHp, injuredOther.hp + 2);
+          this.ui.showToast(`${injuredOther.label}: +2 Corações!`);
+        } else {
+          picker.hp = Math.min(picker.maxHp, picker.hp + 2);
+          this.ui.showToast('+2 Corações!');
+        }
+      } else if (pk.kind === 'key') {
+        this.state.keys += 1;
+        this.ui.showToast('Você achou uma CHAVE! Use em uma porta dourada!');
+        this._addFloatText(picker.x, picker.y - picker.radius - 8, '+1 Chave', '#ffd56b');
       }
+      room.pickups.splice(i, 1);
+      this._syncHud();
     }
 
     // 4. Lava pools update & damage
@@ -606,6 +806,7 @@ export class GameEngine {
             cooldown: 0.75
           };
           this._spawnParticles(ROOM_W / 2, ROOM_H / 2, '#9b59b6', 18);
+          this._reviveFallenPlayers(2);
           this.ui.showToast('Chefe derrotado! Entre no buraco no chão para descer!');
           this._syncHud();
           continue;
@@ -614,8 +815,9 @@ export class GameEngine {
         continue;
       }
 
-      const dx = player.x - e.x;
-      const dy = player.y - e.y;
+      const target = this._getNearestAlivePlayer(e.x, e.y);
+      const dx = target.x - e.x;
+      const dy = target.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
       const nx = dx / dist;
       const ny = dy / dist;
@@ -908,8 +1110,10 @@ export class GameEngine {
       e.y = clamp(e.y, WALL_T + e.radius, ROOM_H - WALL_T - e.radius);
       resolveObstacles(e, room.obstacles);
 
-      if (Math.hypot(e.x - player.x, e.y - player.y) < e.radius + player.radius - 4) {
-        this._damagePlayer(e.damage || 1);
+      for (const p of players) {
+        if (!p.dead && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius - 4) {
+          this._damagePlayer(p, e.damage || 1);
+        }
       }
     }
 
@@ -917,7 +1121,8 @@ export class GameEngine {
       room.cleared = true;
       this.state.roomsCleared++;
       sfx.door();
-      if (Math.random() < 0.35 && player.hp < player.maxHp) {
+      this._reviveFallenPlayers(2);
+      if (Math.random() < 0.35 && players.some((p) => !p.dead && p.hp < p.maxHp)) {
         room.pickups.push({ kind: 'heart', x: ROOM_W / 2, y: ROOM_H / 2 });
       }
       this.ui.showToast('Sala limpa! Portas abertas!');
@@ -955,9 +1160,12 @@ export class GameEngine {
         }
         if (hit) projectiles.splice(i, 1);
       } else {
-        if (Math.hypot(pr.x - player.x, pr.y - player.y) < pr.radius + player.radius - 2) {
-          this._damagePlayer(pr.damage);
-          projectiles.splice(i, 1);
+        for (const p of players) {
+          if (!p.dead && Math.hypot(pr.x - p.x, pr.y - p.y) < pr.radius + p.radius - 2) {
+            this._damagePlayer(p, pr.damage);
+            projectiles.splice(i, 1);
+            break;
+          }
         }
       }
     }
@@ -987,7 +1195,7 @@ export class GameEngine {
   }
 
   _syncHud() {
-    this.ui.updateHud(this.state.player, this.state.room, this.state.floor);
+    this.ui.updateHud(this.state.players, this.state.room, this.state.floor, this.state.keys);
     this._syncBossBar();
   }
 }

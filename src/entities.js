@@ -1,5 +1,7 @@
-export function createPlayer(x, y) {
+export function createPlayer(x, y, id = 1) {
   return {
+    id,
+    label: id === 1 ? 'J1' : 'J2',
     x,
     y,
     vx: 0,
@@ -22,7 +24,8 @@ export function createPlayer(x, y) {
     invulnTimer: 0,
     lavaDistAcc: 0,
     animTime: 0,
-    moving: false
+    moving: false,
+    dead: false
   };
 }
 
