@@ -21,6 +21,7 @@ export function createPlayer(x, y, id = 1) {
     hasLavaBucket: false,
     hasBabyFly: false,
     hasAlbinoCaterpillar: false,
+    hasGoldenTamarin: false,
     keys: 0,
     attackCd: 0,
     attackAnimTimer: 0,
@@ -39,6 +40,7 @@ export function createEnemy(kind, x, y, floor = 1) {
     slime: { hp: 6, maxHp: 6, speed: 78, radius: 22, flying: false, damage: 1, score: 15 },
     skeleton: { hp: 7, maxHp: 7, speed: 95, radius: 20, flying: false, damage: 1, score: 20 },
     bat: { hp: 4, maxHp: 4, speed: 132, radius: 18, flying: true, damage: 1, score: 15 },
+    crazy_monkey: { hp: 8, maxHp: 8, speed: 145, radius: 19, flying: false, damage: 1, score: 25 },
     spider: { hp: 9, maxHp: 9, speed: 155, radius: 19, flying: false, damage: 1.5, score: 25 },
     cultist: { hp: 10, maxHp: 10, speed: 78, radius: 20, flying: false, damage: 1.5, score: 30 },
     warden: { hp: 14, maxHp: 14, speed: 88, radius: 23, flying: false, damage: 1.5, score: 35 },
@@ -133,6 +135,7 @@ export function createPoisonPool(x, y) {
 
 export function createSummon(kind, x, y, ownerId = 1) {
   const isCaterpillar = kind === 'albino_caterpillar';
+  const isTamarin = kind === 'golden_tamarin';
   return {
     kind,
     x,
@@ -141,9 +144,9 @@ export function createSummon(kind, x, y, ownerId = 1) {
     vy: 0,
     ownerId,
     radius: isCaterpillar ? 14 : 13,
-    speed: isCaterpillar ? 225 : 255,
-    damage: 1,
-    attackInterval: 1.0,
+    speed: isCaterpillar ? 225 : isTamarin ? 245 : 255,
+    damage: isTamarin ? 1.5 : 1,
+    attackInterval: isTamarin ? 1.15 : 1.0,
     attackCd: 0,
     biteTimer: 0,
     poisonSpawnTimer: 0,

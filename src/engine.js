@@ -455,8 +455,8 @@ export class GameEngine {
     for (const s of this.state.summons) {
       const owner = this.state.players.find((p) => p.id === s.ownerId && !p.dead) || this.state.players[0];
       if (!owner) continue;
-      const offsetX = s.kind === 'albino_caterpillar' ? 18 : -18;
-      const offsetY = s.kind === 'albino_caterpillar' ? 18 : -24;
+      const offsetX = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? -20 : -18;
+      const offsetY = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? 18 : -24;
       s.x = clamp(owner.x + offsetX, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
       s.y = clamp(owner.y + offsetY, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
       s.vx = 0;
@@ -468,7 +468,7 @@ export class GameEngine {
   _updateSummons(dt) {
     const summons = this.state.summons;
     if (!summons || summons.length === 0) return;
-    const { players, enemies, poisonPools } = this.state;
+    const { players, enemies, poisonPools, projectiles } = this.state;
 
     for (const s of summons) {
       s.animTime += dt;
@@ -502,6 +502,78 @@ export class GameEngine {
             poisonPools.push(createPoisonPool(s.x, s.y));
           }
         }
+        continue;
+      }
+
+      if (s.kind === 'golden_tamarin') {
+        const aliveEnemies = enemies.filter((e) => e.hp > 0);
+        if (aliveEnemies.length > 0) {
+          let target = aliveEnemies[0];
+          let bestDist = Infinity;
+          for (const e of aliveEnemies) {
+            const d = Math.hypot(e.x - s.x, e.y - s.y);
+            if (d < bestDist) {
+              bestDist = d;
+              target = e;
+            }
+          }
+
+          const dx = target.x - s.x;
+          const dy = target.y - s.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          s.facingLeft = dx < 0;
+
+          if (dist > 220) {
+            s.vx = nx * s.speed;
+            s.vy = ny * s.speed;
+          } else if (dist < 110) {
+            s.vx = -nx * (s.speed * 0.85);
+            s.vy = -ny * (s.speed * 0.85);
+          } else {
+            const strafe = Math.sin(s.animTime * 3.5);
+            s.vx = -ny * 75 * strafe;
+            s.vy = nx * 75 * strafe;
+          }
+
+          if (dist <= 380 && s.attackCd <= 0) {
+            s.attackCd = s.attackInterval;
+            s.biteTimer = 0.22;
+            projectiles.push(
+              createProjectile({
+                x: s.x,
+                y: s.y,
+                vx: nx * 390,
+                vy: ny * 390,
+                radius: 7,
+                damage: s.damage,
+                fromPlayer: true,
+                kind: 'coconut',
+                life: 1.4
+              })
+            );
+            this._spawnParticles(s.x, s.y, '#d99b26', 3);
+          }
+        } else if (owner) {
+          const hopX = owner.x - 24 + Math.cos(s.animTime * 2.4) * 14;
+          const hopY = owner.y + 16 + Math.sin(s.animTime * 3.2) * 8;
+          const dx = hopX - s.x;
+          const dy = hopY - s.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 4) {
+            const followSpd = Math.min(s.speed * 1.1, dist * 5.2);
+            s.vx = (dx / dist) * followSpd;
+            s.vy = (dy / dist) * followSpd;
+            s.facingLeft = dx < 0;
+          } else {
+            s.vx = 0;
+            s.vy = 0;
+          }
+        }
+
+        s.x = clamp(s.x + s.vx * dt, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
+        s.y = clamp(s.y + s.vy * dt, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
         continue;
       }
 
@@ -969,6 +1041,18 @@ export class GameEngine {
             ? 'Vocês acharam a LAGARTA ALBINA! Ela segue vocês e solta poças de veneno!'
             : 'Você achou a LAGARTA ALBINA! Ela te segue e solta poças de veneno!'
         );
+      } else if (pk.kind === 'golden_tamarin') {
+        for (const p of players) {
+          p.hasGoldenTamarin = true;
+          if (!this.state.summons.some((s) => s.kind === 'golden_tamarin' && s.ownerId === p.id)) {
+            this.state.summons.push(createSummon('golden_tamarin', p.x - 20, p.y + 18, p.id));
+          }
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam o MICO-LEÃO-DOURADO! Ele lança coquinhos nos inimigos!'
+            : 'Você achou o MICO-LEÃO-DOURADO! Ele lança coquinhos nos inimigos!'
+        );
       } else if (pk.kind === 'max_heart') {
         picker.maxHp += 1;
         picker.hp = Math.min(picker.maxHp, picker.hp + 2);
@@ -1205,6 +1289,29 @@ export class GameEngine {
             e.dashVx = nx * 310;
             e.dashVy = ny * 310;
             e.actionTimer = 0.45;
+          }
+        }
+      } else if (e.kind === 'crazy_monkey') {
+        if (e.state === 'dash') {
+          e.anim = 'attack';
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.1 + Math.random() * 0.6;
+          }
+        } else {
+          e.anim = 'move';
+          const perpX = -ny;
+          const perpY = nx;
+          const zigzag = Math.sin(e.animTime * 11) * 90;
+          e.vx = nx * e.speed + perpX * zigzag;
+          e.vy = ny * e.speed + perpY * zigzag;
+          if (e.actionTimer <= 0 && dist < 240) {
+            e.state = 'dash';
+            e.dashVx = nx * 335;
+            e.dashVy = ny * 335;
+            e.actionTimer = 0.26;
           }
         }
       } else if (e.kind === 'gargoyle') {

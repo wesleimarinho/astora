@@ -248,6 +248,83 @@ function drawCustomEnemy(ctx, e) {
     ctx.fillStyle = '#ff4d4d';
     ctx.fillRect(-5, -e.radius + 2 + bob, 4, 3);
     ctx.fillRect(3, -e.radius + 2 + bob, 4, 3);
+  } else if (e.kind === 'crazy_monkey') {
+    const hop = Math.abs(Math.sin(t * 10)) * 5;
+    const armWave = Math.sin(t * 16) * 7;
+
+    // Curled tail
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-10, 6 - hop);
+    ctx.quadraticCurveTo(-24, -4 - hop, -20, -16 - hop);
+    ctx.stroke();
+
+    // Flailing arms
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-12, -2 - hop);
+    ctx.lineTo(-22, -10 + armWave - hop);
+    ctx.moveTo(12, -2 - hop);
+    ctx.lineTo(22, -10 - armWave - hop);
+    ctx.stroke();
+
+    // Ears
+    ctx.fillStyle = '#e0ac69';
+    ctx.lineWidth = 2.5;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * 15, -10 - hop, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Body & head
+    ctx.fillStyle = '#7c4d2b';
+    ctx.beginPath();
+    ctx.ellipse(0, 4 - hop, 14, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tan belly
+    ctx.fillStyle = '#d9a773';
+    ctx.beginPath();
+    ctx.ellipse(0, 7 - hop, 8, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#7c4d2b';
+    ctx.beginPath();
+    ctx.arc(0, -10 - hop, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tan face mask
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath();
+    ctx.ellipse(0, -8 - hop, 9.5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wild mismatched crazy eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-4.5, -11 - hop, 4.2, 0, Math.PI * 2);
+    ctx.arc(4.5, -11 - hop, 3.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#14100e';
+    ctx.beginPath();
+    ctx.arc(-4 + Math.sin(t * 14) * 1.2, -11 - hop, 1.7, 0, Math.PI * 2);
+    ctx.arc(4.5 + Math.cos(t * 14) * 1.2, -11 - hop, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Open screeching mouth
+    ctx.fillStyle = '#4a0e17';
+    ctx.beginPath();
+    ctx.ellipse(0, -4 - hop, 4.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   } else if (e.kind === 'gargoyle') {
     const wingFlap = Math.sin(t * 10) * 8;
     // Wings
@@ -718,6 +795,11 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#f8f9fa';
       ctx.fillText('Lagarta Albina', 0, -24);
+    } else if (p.kind === 'golden_tamarin') {
+      ctx.fillText('🐒', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillText('Mico-Leão-Dourado', 0, -24);
     } else if (p.kind === 'max_heart') {
       ctx.fillText('💖', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
@@ -811,6 +893,79 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 12px "Comic Sans MS", sans-serif';
       ctx.fillStyle = accentColor;
       ctx.fillText(`${player.label} Caído`, player.x, player.y - 16);
+      ctx.restore();
+      continue;
+    }
+
+    if (s.kind === 'golden_tamarin') {
+      const hop = Math.abs(Math.sin(s.animTime * 8)) * 3;
+      const throwBoost = s.biteTimer > 0 ? 1 : 0;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 11, 12, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(s.x, s.y - hop);
+      if (s.facingLeft) ctx.scale(-1, 1);
+
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 2;
+
+      // Golden curled tail
+      ctx.strokeStyle = '#f59f00';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-6, 5);
+      ctx.quadraticCurveTo(-17, 2, -14, -9);
+      ctx.stroke();
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Golden body
+      ctx.fillStyle = '#fab005';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 7.5, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Throwing arm
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(12, throwBoost ? -7 : 3);
+      ctx.stroke();
+
+      // Fluffy lion mane (spiky golden-orange ring)
+      ctx.fillStyle = '#f76707';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const r = i % 2 === 0 ? 12.5 : 9.5;
+        const mx = Math.cos(a) * r;
+        const my = -6 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Dark brown tamarin face
+      ctx.fillStyle = '#5c3a21';
+      ctx.beginPath();
+      ctx.arc(1, -6, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright eyes
+      ctx.fillStyle = '#fff3bf';
+      ctx.beginPath();
+      ctx.arc(-1, -7, 1.5, 0, Math.PI * 2);
+      ctx.arc(3.5, -7, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
       continue;
     }
@@ -1004,6 +1159,79 @@ export function renderGame(ctx, state, sprites) {
       continue;
     }
 
+    if (s.kind === 'golden_tamarin') {
+      const hop = Math.abs(Math.sin(s.animTime * 8)) * 3;
+      const throwBoost = s.biteTimer > 0 ? 1 : 0;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 11, 12, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(s.x, s.y - hop);
+      if (s.facingLeft) ctx.scale(-1, 1);
+
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 2;
+
+      // Golden curled tail
+      ctx.strokeStyle = '#f59f00';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-6, 5);
+      ctx.quadraticCurveTo(-17, 2, -14, -9);
+      ctx.stroke();
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Golden body
+      ctx.fillStyle = '#fab005';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 7.5, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Throwing arm
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(12, throwBoost ? -7 : 3);
+      ctx.stroke();
+
+      // Fluffy lion mane (spiky golden-orange ring)
+      ctx.fillStyle = '#f76707';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const r = i % 2 === 0 ? 12.5 : 9.5;
+        const mx = Math.cos(a) * r;
+        const my = -6 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Dark brown tamarin face
+      ctx.fillStyle = '#5c3a21';
+      ctx.beginPath();
+      ctx.arc(1, -6, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright eyes
+      ctx.fillStyle = '#fff3bf';
+      ctx.beginPath();
+      ctx.arc(-1, -7, 1.5, 0, Math.PI * 2);
+      ctx.arc(3.5, -7, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      continue;
+    }
+
     const bob = Math.sin(s.animTime * 10) * 3;
     const flap = Math.sin(s.animTime * 42) * 0.45;
     const biteScale = s.biteTimer > 0 ? 1.24 : 1;
@@ -1075,6 +1303,18 @@ export function renderGame(ctx, state, sprites) {
       ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (pr.kind === 'coconut') {
+      ctx.fillStyle = '#6b4226';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3b2212';
+      ctx.beginPath();
+      ctx.arc(-2, -1.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(1.8, -1.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(0, 2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
     } else if (pr.kind === 'boomerang') {
       ctx.fillStyle = '#e69b3a';
       ctx.beginPath();

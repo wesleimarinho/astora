@@ -8,14 +8,16 @@ export const ENEMY_ROOM_TYPES = [
   { key: 'cellblock', title: 'Cela dos Ratos', enemy: 'rat', floorTint: '#312b27' },
   { key: 'mold_pit', title: 'Poço de Mofo', enemy: 'slime', floorTint: '#263026' },
   { key: 'ossuary', title: 'Ala dos Ossos', enemy: 'skeleton', floorTint: '#2f2a2c' },
-  { key: 'belfry', title: 'Torre dos Morcegos', enemy: 'bat', floorTint: '#252430' }
+  { key: 'belfry', title: 'Torre dos Morcegos', enemy: 'bat', floorTint: '#252430' },
+  { key: 'monkey_cage', title: 'Jaula do Macaco Louco', enemy: 'crazy_monkey', floorTint: '#2e2922' }
 ];
 
 export const DEEP_ENEMY_ROOM_TYPES = [
   { key: 'spider_nest', title: 'Ninho das Aranhas', enemy: 'spider', support: 'bat', floorTint: '#26202b' },
   { key: 'cult_sanctum', title: 'Altar do Culto', enemy: 'cultist', support: 'skeleton', floorTint: '#2c1f2e' },
   { key: 'warden_hall', title: 'Pátio dos Guardas', enemy: 'warden', support: 'rat', floorTint: '#262930' },
-  { key: 'gargoyle_spire', title: 'Galeria das Gárgulas', enemy: 'gargoyle', support: 'cultist', floorTint: '#29292e' }
+  { key: 'gargoyle_spire', title: 'Galeria das Gárgulas', enemy: 'gargoyle', support: 'cultist', floorTint: '#29292e' },
+  { key: 'monkey_den', title: 'Covil do Macaco Louco', enemy: 'crazy_monkey', support: 'bat', floorTint: '#2e2720' }
 ];
 
 const DIRS = [
@@ -202,7 +204,16 @@ export function generateDungeon(floor = 1) {
   });
 
   const treasureRooms = candidates.slice(0, Math.min(2, candidates.length));
-  const weaponPool = shuffle(['slingshot', 'boleadeira', 'boomerang', 'laser', 'lava_bucket', 'baby_fly', 'albino_caterpillar']);
+  const weaponPool = shuffle([
+    'slingshot',
+    'boleadeira',
+    'boomerang',
+    'laser',
+    'lava_bucket',
+    'baby_fly',
+    'albino_caterpillar',
+    'golden_tamarin'
+  ]);
   const luckyItems = shuffle([
     weaponPool[0],
     Math.random() < 0.75 ? weaponPool[1] : Math.random() < 0.65 ? 'max_heart' : 'heart'
