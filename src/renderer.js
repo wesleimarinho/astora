@@ -354,6 +354,136 @@ function drawCustomEnemy(ctx, e) {
     ctx.arc(12, -10 + headBob, 2.5, 0, Math.PI * 2);
     ctx.arc(26, -6 + headBob, 2, 0, Math.PI * 2);
     ctx.fill();
+  } else if (e.kind === 'boss_poop') {
+    // Gigantic coiled poop with squash & stretch, stink fumes and buzzing flies
+    const jiggleX = e.state === 'spit' ? 1.09 : 1 + Math.sin(t * 7) * 0.05;
+    const jiggleY = e.state === 'spit' ? 0.92 : 1 - Math.sin(t * 7) * 0.05;
+    ctx.save();
+    ctx.scale(jiggleX, jiggleY);
+
+    // Wavy green stink fumes rising behind/above the coils
+    ctx.strokeStyle = 'rgba(154, 205, 50, 0.72)';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    for (let f = -1; f <= 1; f++) {
+      const fx = f * 20;
+      const fyBase = -42 - Math.abs(f) * 4;
+      ctx.beginPath();
+      for (let step = 0; step <= 4; step++) {
+        const px = fx + Math.sin(t * 5 + f * 1.7 + step * 1.1) * 5;
+        const py = fyBase - step * 6;
+        if (step === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Stacked coiled tiers (bottom to top)
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 3.5;
+    const coils = [
+      { y: 20, rx: 56, ry: 22, fill: '#5c3a1e', hi: '#7d522d' },
+      { y: 2, rx: 45, ry: 19, fill: '#6b4423', hi: '#8c5d34' },
+      { y: -15, rx: 33, ry: 16, fill: '#754b27', hi: '#9c6b3f' },
+      { y: -30, rx: 20, ry: 12, fill: '#7d522d', hi: '#a67446' }
+    ];
+
+    for (const c of coils) {
+      // Main plump coil
+      ctx.fillStyle = c.fill;
+      ctx.beginPath();
+      ctx.ellipse(0, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy top-left highlight
+      ctx.fillStyle = c.hi;
+      ctx.beginPath();
+      ctx.ellipse(-c.rx * 0.25, c.y - c.ry * 0.32, c.rx * 0.42, c.ry * 0.28, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Curled swirl peak at the very top
+    ctx.fillStyle = '#7d522d';
+    ctx.beginPath();
+    ctx.moveTo(-12, -34);
+    ctx.quadraticCurveTo(-4, -58, 13, -52);
+    ctx.quadraticCurveTo(6, -42, 12, -33);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Comedic corn specks embedded in the coils
+    ctx.fillStyle = '#e9c46a';
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 1.8;
+    for (const [cx, cy] of [[-28, 18], [24, 22], [-18, -12], [22, 0]]) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 4, 3, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Angry boss face on the middle-front coil
+    for (const side of [-1, 1]) {
+      const ex = side * 14;
+      const ey = -4;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pupil
+      ctx.fillStyle = '#0b0908';
+      ctx.beginPath();
+      ctx.arc(ex + 2, ey + 1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Furrowed angry brow
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ex - side * 7, ey - 10);
+      ctx.lineTo(ex + side * 6, ey - 6);
+      ctx.stroke();
+    }
+
+    // Grimacing mouth
+    ctx.fillStyle = '#2b1810';
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 14, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Single goofy tooth
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath();
+    ctx.rect(-5, 7, 5, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 3 tiny buzzing flies orbiting the giant poop
+    for (let i = 0; i < 3; i++) {
+      const ang = t * (3.2 + i * 0.5) + (i * Math.PI * 2) / 3;
+      const fx = Math.cos(ang) * (54 + i * 5);
+      const fy = -18 + Math.sin(ang * 2) * 14;
+      ctx.fillStyle = 'rgba(230, 240, 255, 0.75)';
+      ctx.beginPath();
+      ctx.ellipse(fx - 2, fy - 2, 3, 1.5, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(fx + 2, fy - 2, 3, 1.5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#181414';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     ctx.fillStyle = '#9c3a3a';
     ctx.beginPath();
@@ -366,7 +496,7 @@ function drawCustomEnemy(ctx, e) {
 }
 
 export function renderGame(ctx, state, sprites) {
-  const { room, enemies, projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
+  const { room, enemies, summons = [], projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
   const players = state.players || (state.player ? [state.player] : []);
   const isCoop = players.length > 1;
 
@@ -542,6 +672,11 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#ff8c42';
       ctx.fillText('Balde de Lava', 0, -24);
+    } else if (p.kind === 'baby_fly') {
+      ctx.fillText('🪰', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#a9e34b';
+      ctx.fillText('Mosca Filhote', 0, -24);
     } else if (p.kind === 'max_heart') {
       ctx.fillText('💖', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
@@ -726,6 +861,66 @@ export function renderGame(ctx, state, sprites) {
     }
   }
 
+  // Summons (baby fly companion)
+  for (const s of summons) {
+    const bob = Math.sin(s.animTime * 10) * 3;
+    const flap = Math.sin(s.animTime * 42) * 0.45;
+    const biteScale = s.biteTimer > 0 ? 1.24 : 1;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y + 18, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(s.x, s.y + bob);
+    if (s.facingLeft) ctx.scale(-biteScale, biteScale);
+    else ctx.scale(biteScale, biteScale);
+
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 2.5;
+
+    // Fluttering translucent wings
+    ctx.fillStyle = 'rgba(225, 242, 255, 0.8)';
+    ctx.save();
+    ctx.rotate(-0.45 + flap);
+    ctx.beginPath();
+    ctx.ellipse(-4, -9, 9, 4.5, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(0.45 - flap);
+    ctx.beginPath();
+    ctx.ellipse(2, -9, 8, 4, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Plump little body
+    ctx.fillStyle = '#3c4928';
+    ctx.beginPath();
+    ctx.ellipse(-2, 1, 10, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute/fierce big compound eyes
+    ctx.fillStyle = '#ff6b35';
+    ctx.beginPath();
+    ctx.arc(6, -2, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(7.5, -3, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   // Projectiles
   for (const pr of projectiles) {
     ctx.save();
@@ -763,6 +958,26 @@ export function renderGame(ctx, state, sprites) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    } else if (pr.kind === 'poop_glob') {
+      ctx.fillStyle = '#6b4423';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9c6b3f';
+      ctx.beginPath();
+      ctx.arc(-pr.radius * 0.25, -pr.radius * 0.25, pr.radius * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pr.kind === 'stink_orb') {
+      ctx.fillStyle = '#84a92c';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#d9f96b';
+      ctx.beginPath();
+      ctx.arc(-2, -2, pr.radius * 0.38, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = pr.kind === 'boss_spit' ? '#b8e93c' : '#74c655';
       ctx.beginPath();

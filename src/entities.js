@@ -17,6 +17,7 @@ export function createPlayer(x, y, id = 1) {
     hasSlingshot: false,
     hasBoleadeira: false,
     hasLavaBucket: false,
+    hasBabyFly: false,
     keys: 0,
     attackCd: 0,
     attackAnimTimer: 0,
@@ -60,6 +61,17 @@ export function createEnemy(kind, x, y, floor = 1) {
       damage: 1.5,
       name: 'LAGARTA GIGANTE',
       score: 300
+    },
+    boss_poop: {
+      hp: 135,
+      maxHp: 135,
+      speed: 96,
+      radius: 46,
+      flying: false,
+      isBoss: true,
+      damage: 1.5,
+      name: 'MERDA GIGANTE ENROLADA',
+      score: 500
     }
   };
   const base = specs[kind];
@@ -100,5 +112,24 @@ export function createLavaPool(x, y) {
     life: 2.16,
     maxLife: 2.16,
     phase: Math.random() * Math.PI * 2
+  };
+}
+
+export function createSummon(kind, x, y, ownerId = 1) {
+  return {
+    kind,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    ownerId,
+    radius: 13,
+    speed: 255,
+    damage: 1,
+    attackInterval: 1.0,
+    attackCd: 0,
+    biteTimer: 0,
+    animTime: Math.random() * 2,
+    facingLeft: false
   };
 }

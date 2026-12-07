@@ -180,12 +180,18 @@ export function generateDungeon(floor = 1) {
   const nonStart = Array.from(rooms.values()).filter((r) => !(r.x === 3 && r.y === 3));
   nonStart.sort((a, b) => b.dist - a.dist);
   const bossRoom = nonStart[0];
+  const bossStages = [
+    { kind: 'boss_fly', title: 'Sala da Mosca Gigante', floorTint: '#352222' },
+    { kind: 'boss_caterpillar', title: 'Toca da Lagarta Gigante', floorTint: '#242e1e' },
+    { kind: 'boss_poop', title: 'Fossa da Merda Gigante', floorTint: '#2d2417' }
+  ];
+  const bossSpec = bossStages[(floor - 1) % bossStages.length];
   bossRoom.type = 'boss';
-  bossRoom.title = floor === 1 ? 'Sala da Mosca Gigante' : 'Toca da Lagarta Gigante';
-  bossRoom.floorTint = floor === 1 ? '#352222' : '#242e1e';
+  bossRoom.title = bossSpec.title;
+  bossRoom.floorTint = bossSpec.floorTint;
   bossRoom.obstacles = makeObstacles('boss', floor);
   bossRoom.spawns = [
-    { kind: floor === 1 ? 'boss_fly' : 'boss_caterpillar', x: ROOM_W / 2, y: ROOM_H / 2 - 40 }
+    { kind: bossSpec.kind, x: ROOM_W / 2, y: ROOM_H / 2 - 40 }
   ];
 
   // Pick up to 2 treasure rooms (prefer dead-ends not adjacent to start if possible)
@@ -204,10 +210,12 @@ export function generateDungeon(floor = 1) {
         ])
       : floor === 2
         ? shuffle(['boleadeira', Math.random() < 0.7 ? 'max_heart' : 'heart'])
-        : shuffle([
-            Math.random() < 0.7 ? 'max_heart' : 'heart',
-            Math.random() < 0.5 ? 'lava_bucket' : 'max_heart'
-          ]);
+        : floor === 3
+          ? shuffle(['baby_fly', Math.random() < 0.7 ? 'max_heart' : 'heart'])
+          : shuffle([
+              Math.random() < 0.7 ? 'max_heart' : 'heart',
+              Math.random() < 0.5 ? 'lava_bucket' : 'max_heart'
+            ]);
 
   treasureRooms.forEach((tr, idx) => {
     tr.type = 'treasure';

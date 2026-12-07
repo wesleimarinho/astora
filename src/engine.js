@@ -1,5 +1,5 @@
 import { generateDungeon, ROOM_W, ROOM_H, WALL_T, DOOR_W, TILE_SIZE } from './dungeon.js';
-import { createPlayer, createEnemy, createProjectile, createLavaPool } from './entities.js';
+import { createPlayer, createEnemy, createProjectile, createLavaPool, createSummon } from './entities.js';
 import { renderGame, renderMinimap } from './renderer.js';
 import { sfx } from './audio.js';
 
@@ -215,6 +215,7 @@ export class GameEngine {
       playerCount: count,
       keys: 0,
       enemies: [],
+      summons: [],
       projectiles: [],
       lavaPools: [],
       particles: [],
@@ -270,6 +271,7 @@ export class GameEngine {
         p.invulnTimer = 1.2;
       }
     }
+    this._repositionSummons();
 
     sfx.descend();
     this.ui.showToast(`Fase ${floor} — Masmorra mais profunda e perigosa!`);
@@ -397,6 +399,7 @@ export class GameEngine {
       }
     }
 
+    this._repositionSummons();
     this._syncHud();
     renderMinimap(this.minimapCanvas, dungeon);
     return true;
@@ -416,6 +419,89 @@ export class GameEngine {
         life: 0.25 + Math.random() * 0.2,
         maxLife: 0.45
       });
+    }
+  }
+
+  _repositionSummons() {
+    if (!this.state?.summons) return;
+    for (const s of this.state.summons) {
+      const owner = this.state.players.find((p) => p.id === s.ownerId && !p.dead) || this.state.players[0];
+      if (!owner) continue;
+      s.x = clamp(owner.x - 18, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
+      s.y = clamp(owner.y - 24, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
+      s.vx = 0;
+      s.vy = 0;
+    }
+  }
+
+  _updateSummons(dt) {
+    const summons = this.state.summons;
+    if (!summons || summons.length === 0) return;
+    const { players, enemies } = this.state;
+
+    for (const s of summons) {
+      s.animTime += dt;
+      s.attackCd = Math.max(0, s.attackCd - dt);
+      s.biteTimer = Math.max(0, s.biteTimer - dt);
+
+      const owner = players.find((p) => p.id === s.ownerId && !p.dead) || players.find((p) => !p.dead) || players[0];
+      const aliveEnemies = enemies.filter((e) => e.hp > 0);
+
+      if (aliveEnemies.length > 0) {
+        let target = aliveEnemies[0];
+        let bestDist = Infinity;
+        for (const e of aliveEnemies) {
+          const d = Math.hypot(e.x - s.x, e.y - s.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = e;
+          }
+        }
+
+        const dx = target.x - s.x;
+        const dy = target.y - s.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        s.facingLeft = dx < 0;
+
+        const attackRange = target.radius + s.radius + 8;
+        if (dist > attackRange - 4) {
+          s.vx = nx * s.speed;
+          s.vy = ny * s.speed;
+        } else {
+          // Orbit/buzz tightly around the target while attacking
+          const buzzAng = s.animTime * 5;
+          s.vx = -ny * 90 + Math.cos(buzzAng) * 35;
+          s.vy = nx * 90 + Math.sin(buzzAng) * 35;
+        }
+
+        if (dist <= attackRange && s.attackCd <= 0) {
+          s.attackCd = s.attackInterval;
+          s.biteTimer = 0.22;
+          this._damageEnemy(target, s.damage, nx * 95, ny * 95);
+          this._spawnParticles(target.x, target.y, '#a9e34b', 5);
+        }
+      } else if (owner) {
+        // Follow owner smoothly with a gentle buzzing offset
+        const hoverX = owner.x + Math.cos(s.animTime * 2.6) * 24;
+        const hoverY = owner.y - 26 + Math.sin(s.animTime * 3.4) * 10;
+        const dx = hoverX - s.x;
+        const dy = hoverY - s.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const followSpd = Math.min(s.speed * 1.15, dist * 5.5);
+          s.vx = (dx / dist) * followSpd;
+          s.vy = (dy / dist) * followSpd;
+          s.facingLeft = dx < 0;
+        } else {
+          s.vx = 0;
+          s.vy = 0;
+        }
+      }
+
+      s.x = clamp(s.x + s.vx * dt, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
+      s.y = clamp(s.y + s.vy * dt, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
     }
   }
 
@@ -743,6 +829,18 @@ export class GameEngine {
           p.hasLavaBucket = true;
         }
         this.ui.showToast('Vocês acharam o BALDE DE LAVA! Deixe rastro de fogo!');
+      } else if (pk.kind === 'baby_fly') {
+        for (const p of players) {
+          p.hasBabyFly = true;
+          if (!this.state.summons.some((s) => s.kind === 'baby_fly' && s.ownerId === p.id)) {
+            this.state.summons.push(createSummon('baby_fly', p.x, p.y - 24, p.id));
+          }
+        }
+        this.ui.showToast(
+          players.length > 1
+            ? 'Vocês acharam a MOSCA FILHOTE! Ela segue vocês e ataca inimigos!'
+            : 'Você achou a MOSCA FILHOTE! Ela te segue e ataca inimigos!'
+        );
       } else if (pk.kind === 'max_heart') {
         picker.maxHp += 1;
         picker.hp = Math.min(picker.maxHp, picker.hp + 2);
@@ -789,6 +887,9 @@ export class GameEngine {
         }
       }
     }
+
+    // 4.5. Summons update (before enemies so lethal hits resolve this frame)
+    this._updateSummons(dt);
 
     // 5. Enemies update
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1103,6 +1204,93 @@ export class GameEngine {
           if (e.actionTimer <= 0) {
             e.state = 'chase';
             e.actionTimer = 1.25;
+          }
+        }
+      } else if (e.kind === 'boss_poop') {
+        if (!e.summoned && e.hp <= e.maxHp * 0.5) {
+          e.summoned = true;
+          enemies.push(createEnemy('bat', e.x - 50, e.y + 18, this.state.floor));
+          enemies.push(createEnemy('rat', e.x + 50, e.y + 18, this.state.floor));
+          this._spawnParticles(e.x, e.y, '#7a5228', 18);
+          this._spawnParticles(e.x, e.y, '#84a92c', 12);
+          sfx.bossRoar();
+        }
+        if (e.state === 'chase') {
+          e.anim = 'move';
+          const wobble = Math.sin(e.animTime * 5) * 28;
+          e.vx = nx * e.speed - ny * wobble;
+          e.vy = ny * e.speed + nx * wobble;
+          if (e.actionTimer <= 0) {
+            const roll = Math.random();
+            if (roll < 0.4) {
+              e.state = 'spit';
+              e.anim = 'attack';
+              e.actionTimer = 0.52;
+              const baseAng = Math.atan2(dy, dx);
+              for (let k = -2; k <= 2; k++) {
+                const a = baseAng + k * 0.22;
+                const spd = 275 + (k % 2 === 0 ? 25 : 0);
+                projectiles.push(
+                  createProjectile({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    radius: 11,
+                    damage: e.damage,
+                    fromPlayer: false,
+                    kind: 'poop_glob',
+                    life: 2.2
+                  })
+                );
+              }
+              this._spawnParticles(e.x, e.y, '#6b4423', 10);
+            } else if (roll < 0.72) {
+              e.state = 'spit';
+              e.anim = 'attack';
+              e.actionTimer = 0.58;
+              const ringCount = 10;
+              for (let k = 0; k < ringCount; k++) {
+                const a = (Math.PI * 2 * k) / ringCount + e.animTime * 0.5;
+                projectiles.push(
+                  createProjectile({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(a) * 225,
+                    vy: Math.sin(a) * 225,
+                    radius: 10,
+                    damage: e.damage,
+                    fromPlayer: false,
+                    kind: 'stink_orb',
+                    life: 2.3
+                  })
+                );
+              }
+              this._spawnParticles(e.x, e.y, '#9acd32', 16);
+            } else {
+              e.state = 'dash';
+              e.anim = 'dash';
+              e.dashVx = nx * 380;
+              e.dashVy = ny * 380;
+              e.actionTimer = 0.62;
+            }
+          }
+        } else if (e.state === 'spit') {
+          e.vx *= 0.84;
+          e.vy *= 0.84;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.25;
+          }
+        } else if (e.state === 'dash') {
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (Math.random() < 0.45) {
+            this._spawnParticles(e.x, e.y + 18, Math.random() < 0.5 ? '#6b4423' : '#84a92c', 1);
+          }
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.2;
           }
         }
       }
