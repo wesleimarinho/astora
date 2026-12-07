@@ -136,13 +136,41 @@ const ui = {
   }
 };
 
+const HD_STORAGE_KEY = 'astora_hd_sprites';
+const chkHdSprites = document.getElementById('chk-hd-sprites');
+const savedHd = (() => {
+  try {
+    return localStorage.getItem(HD_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+if (chkHdSprites) {
+  chkHdSprites.checked = savedHd;
+}
+
 const sprites = new SpriteBank();
 const engine = new GameEngine(canvas, minimap, sprites, ui);
 syncPcOnlyVisibility();
 
-sprites.load().then(() => {
+sprites.load(savedHd).then(() => {
   engine.startLoop();
 });
+
+if (chkHdSprites) {
+  chkHdSprites.addEventListener('change', async () => {
+    const hd = chkHdSprites.checked;
+    try {
+      localStorage.setItem(HD_STORAGE_KEY, hd ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    chkHdSprites.disabled = true;
+    await sprites.load(hd);
+    chkHdSprites.disabled = false;
+    ui.showToast(hd ? 'Sprites em HD ativados!' : 'Sprites padrão ativados!', 1.6);
+  });
+}
 
 document.getElementById('btn-start').addEventListener('click', () => {
   engine.startNewRun(1);

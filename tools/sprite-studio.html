@@ -176,6 +176,10 @@
       Exportar Todos os Sprites para /sprites
     </button>
 
+    <button id="exportHdBtn" type="button">
+      Exportar Sprites HD (2x + 8 frames)
+    </button>
+
     <button id="downloadPngBtn" type="button">
       Baixar PNG
     </button>
@@ -206,6 +210,7 @@
     const rotSlider = document.getElementById('rotSlider');
     const rotValue = document.getElementById('rotValue');
     const exportAllBtn = document.getElementById('exportAllBtn');
+    const exportHdBtn = document.getElementById('exportHdBtn');
     const downloadPngBtn = document.getElementById('downloadPngBtn');
     const statusEl = document.getElementById('status');
     const viewportCanvas = document.getElementById('viewport');
@@ -284,13 +289,14 @@
     window.addEventListener('resize', resizeLiveViewport);
 
     /**
-     * Renders a full 4-column sprite sheet canvas for `entityId` using an offscreen WebGLRenderer.
+     * Renders a full sprite sheet canvas for `entityId` using an offscreen WebGLRenderer.
      */
-    function renderEntitySpriteSheet(entityId, offscreenRenderer) {
+    function renderEntitySpriteSheet(entityId, offscreenRenderer, { cols = COLS, sizeScale = 1 } = {}) {
       const spec = ENTITY_SPECS[entityId];
-      const { frameSize, animations, orthoHalfSize } = spec;
+      const { animations, orthoHalfSize } = spec;
+      const frameSize = Math.round(spec.frameSize * sizeScale);
       const sheetCanvas = document.createElement('canvas');
-      sheetCanvas.width = frameSize * COLS;
+      sheetCanvas.width = frameSize * cols;
       sheetCanvas.height = frameSize * animations.length;
       const ctx = sheetCanvas.getContext('2d');
 
@@ -301,8 +307,8 @@
       scene.add(rig.root);
 
       animations.forEach((animName, rowIdx) => {
-        for (let colIdx = 0; colIdx < COLS; colIdx++) {
-          const progress = colIdx / COLS;
+        for (let colIdx = 0; colIdx < cols; colIdx++) {
+          const progress = colIdx / cols;
           applyPose(rig, animName, progress);
           offscreenRenderer.clear();
           offscreenRenderer.render(scene, cam);
@@ -382,37 +388,43 @@
     }
 
     /**
-     * Programmatically renders all entity sprite sheets and manifest.json and POSTs them to /api/save-sprite.
+     * Programmatically renders all entity sprite sheets and manifest JSON and POSTs them to /api/save-sprite.
      */
-    async function exportAllSpritesToServer() {
+    async function exportAllSpritesToServer({ hd = false } = {}) {
       const offscreen = createOffscreenRenderer();
       const manifest = {};
+      const cols = hd ? 8 : COLS;
+      const sizeScale = hd ? 2 : 1;
+      const prefix = hd ? 'hd_' : '';
+      const manifestName = hd ? 'hd_manifest.json' : 'manifest.json';
 
       try {
         const ids = Object.keys(ENTITY_SPECS);
         for (const entityId of ids) {
           const spec = ENTITY_SPECS[entityId];
-          setStatus(`Renderizando ${entityId}...`);
+          const frameSize = Math.round(spec.frameSize * sizeScale);
+          const fps = hd ? spec.fps * 2 : spec.fps;
+          setStatus(`Renderizando ${prefix}${entityId}...`);
 
-          const sheetCanvas = renderEntitySpriteSheet(entityId, offscreen);
+          const sheetCanvas = renderEntitySpriteSheet(entityId, offscreen, { cols, sizeScale });
           const dataUrl = sheetCanvas.toDataURL('image/png');
-          await postSpriteAsset(`${entityId}.png`, dataUrl, 'text/plain; charset=utf-8');
+          await postSpriteAsset(`${prefix}${entityId}.png`, dataUrl, 'text/plain; charset=utf-8');
 
           const animMeta = {};
           spec.animations.forEach((animName, row) => {
-            animMeta[animName] = { row, frames: COLS, fps: spec.fps };
+            animMeta[animName] = { row, frames: cols, fps };
           });
 
           manifest[entityId] = {
-            file: `sprites/${entityId}.png`,
-            frameWidth: spec.frameSize,
-            frameHeight: spec.frameSize,
-            cols: COLS,
+            file: `sprites/${prefix}${entityId}.png`,
+            frameWidth: frameSize,
+            frameHeight: frameSize,
+            cols,
             animations: animMeta
           };
         }
 
-        await postSpriteAsset('manifest.json', JSON.stringify(manifest, null, 2), 'application/json');
+        await postSpriteAsset(manifestName, JSON.stringify(manifest, null, 2), 'application/json');
         setStatus('EXPORT_DONE');
         return manifest;
       } finally {
@@ -449,11 +461,26 @@
     exportAllBtn.addEventListener('click', async () => {
       try {
         exportAllBtn.disabled = true;
-        await exportAllSpritesToServer();
+        exportHdBtn.disabled = true;
+        await exportAllSpritesToServer({ hd: false });
       } catch (err) {
         setStatus(`EXPORT_ERROR: ${err.message}`, true);
       } finally {
         exportAllBtn.disabled = false;
+        exportHdBtn.disabled = false;
+      }
+    });
+
+    exportHdBtn.addEventListener('click', async () => {
+      try {
+        exportAllBtn.disabled = true;
+        exportHdBtn.disabled = true;
+        await exportAllSpritesToServer({ hd: true });
+      } catch (err) {
+        setStatus(`EXPORT_ERROR: ${err.message}`, true);
+      } finally {
+        exportAllBtn.disabled = false;
+        exportHdBtn.disabled = false;
       }
     });
 
@@ -485,10 +512,11 @@
     selectEntity('player');
     requestAnimationFrame(animate);
 
-    // Handle ?autoexport=1 mode
+    // Handle ?autoexport=1 or ?autoexport=hd mode
     const params = new URLSearchParams(window.location.search);
-    if (params.get('autoexport') === '1') {
-      exportAllSpritesToServer()
+    const autoMode = params.get('autoexport');
+    if (autoMode === '1' || autoMode === 'hd') {
+      exportAllSpritesToServer({ hd: autoMode === 'hd' })
         .then(() => {
           setStatus('EXPORT_DONE');
           document.title = 'EXPORT_DONE';

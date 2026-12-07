@@ -53,8 +53,48 @@
         "frames": 4,
         "fps": 8
       },
-      "attack": {
+      "move_s": {
         "row": 2,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 10,
         "frames": 4,
         "fps": 8
       }
@@ -76,8 +116,48 @@
         "frames": 4,
         "fps": 7
       },
-      "attack": {
+      "move_s": {
         "row": 2,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 7
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 7
+      },
+      "attack": {
+        "row": 10,
         "frames": 4,
         "fps": 7
       }
@@ -99,8 +179,48 @@
         "frames": 4,
         "fps": 8
       },
-      "attack": {
+      "move_s": {
         "row": 2,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 10,
         "frames": 4,
         "fps": 8
       }
@@ -122,8 +242,48 @@
         "frames": 4,
         "fps": 10
       },
-      "attack": {
+      "move_s": {
         "row": 2,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 10
+      },
+      "attack": {
+        "row": 10,
         "frames": 4,
         "fps": 10
       }
@@ -145,15 +305,375 @@
         "frames": 4,
         "fps": 10
       },
-      "spit": {
+      "fly_s": {
         "row": 2,
         "frames": 4,
         "fps": 10
       },
-      "dash": {
+      "fly_se": {
         "row": 3,
         "frames": 4,
         "fps": 10
+      },
+      "fly_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10
+      },
+      "fly_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 10
+      },
+      "spit": {
+        "row": 10,
+        "frames": 4,
+        "fps": 10
+      },
+      "dash": {
+        "row": 11,
+        "frames": 4,
+        "fps": 10
+      }
+    }
+  },
+  "spider": {
+    "file": "sprites/spider.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 10
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 10
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 10
+      },
+      "attack": {
+        "row": 10,
+        "frames": 4,
+        "fps": 10
+      }
+    }
+  },
+  "cultist": {
+    "file": "sprites/cultist.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 10,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "warden": {
+    "file": "sprites/warden.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 8
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 8
+      },
+      "attack": {
+        "row": 10,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "gargoyle": {
+    "file": "sprites/gargoyle.png",
+    "frameWidth": 80,
+    "frameHeight": 80,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 9
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 9
+      },
+      "attack": {
+        "row": 10,
+        "frames": 4,
+        "fps": 9
+      }
+    }
+  },
+  "boss_caterpillar": {
+    "file": "sprites/boss_caterpillar.png",
+    "frameWidth": 144,
+    "frameHeight": 144,
+    "cols": 4,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 9
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 4,
+        "fps": 9
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 4,
+        "fps": 9
+      },
+      "attack": {
+        "row": 10,
+        "frames": 4,
+        "fps": 9
+      },
+      "dash": {
+        "row": 11,
+        "frames": 4,
+        "fps": 9
       }
     }
   }

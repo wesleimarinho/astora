@@ -1,5 +1,20 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
+const DIR8_KEYS = ['s', 'se', 'e', 'ne', 'n', 'nw', 'w', 'sw'];
+const DIR8_MOVE = DIR8_KEYS.map((d) => `move_${d}`);
+const DIR8_FLY = DIR8_KEYS.map((d) => `fly_${d}`);
+
+const DIR8_ROT_Y = {
+  s: 0,
+  se: Math.PI / 4,
+  e: Math.PI / 2,
+  ne: (3 * Math.PI) / 4,
+  n: Math.PI,
+  nw: -(3 * Math.PI) / 4,
+  w: -Math.PI / 2,
+  sw: -Math.PI / 4
+};
+
 /**
  * Specifications for all 3D entities and their sprite sheet animations.
  */
@@ -18,7 +33,7 @@ export const ENTITY_SPECS = {
     frameSize: 80,
     fps: 8,
     orthoHalfSize: 1.35,
-    animations: ['idle', 'move', 'attack']
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
   },
   slime: {
     id: 'slime',
@@ -26,7 +41,7 @@ export const ENTITY_SPECS = {
     frameSize: 80,
     fps: 7,
     orthoHalfSize: 1.3,
-    animations: ['idle', 'move', 'attack']
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
   },
   skeleton: {
     id: 'skeleton',
@@ -34,7 +49,7 @@ export const ENTITY_SPECS = {
     frameSize: 80,
     fps: 8,
     orthoHalfSize: 1.5,
-    animations: ['idle', 'move', 'attack']
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
   },
   bat: {
     id: 'bat',
@@ -42,7 +57,7 @@ export const ENTITY_SPECS = {
     frameSize: 80,
     fps: 10,
     orthoHalfSize: 1.45,
-    animations: ['idle', 'move', 'attack']
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
   },
   boss_fly: {
     id: 'boss_fly',
@@ -50,7 +65,47 @@ export const ENTITY_SPECS = {
     frameSize: 144,
     fps: 10,
     orthoHalfSize: 2.25,
-    animations: ['idle', 'fly', 'spit', 'dash']
+    animations: ['idle', 'fly', ...DIR8_FLY, 'spit', 'dash']
+  },
+  spider: {
+    id: 'spider',
+    label: 'Dungeon Spider',
+    frameSize: 80,
+    fps: 10,
+    orthoHalfSize: 1.4,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  cultist: {
+    id: 'cultist',
+    label: 'Dark Cultist',
+    frameSize: 80,
+    fps: 8,
+    orthoHalfSize: 1.45,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  warden: {
+    id: 'warden',
+    label: 'Iron Warden',
+    frameSize: 80,
+    fps: 8,
+    orthoHalfSize: 1.5,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  gargoyle: {
+    id: 'gargoyle',
+    label: 'Stone Gargoyle',
+    frameSize: 80,
+    fps: 9,
+    orthoHalfSize: 1.5,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  boss_caterpillar: {
+    id: 'boss_caterpillar',
+    label: 'Giant Caterpillar Boss',
+    frameSize: 144,
+    fps: 9,
+    orthoHalfSize: 2.35,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack', 'dash']
   }
 };
 
@@ -929,6 +984,424 @@ function buildBossFlyRig() {
   return rig;
 }
 
+// ---------------------------------------------------------------------------
+// 7. SPIDER (Dungeon Spider)
+// ---------------------------------------------------------------------------
+
+function buildSpiderRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.55, 0);
+
+  // Rear abdomen (large bulbous)
+  const abdomen = makePivot(bodyRoot, 0, 0.08, -0.35);
+  addSketchyMesh(abdomen, new THREE.SphereGeometry(0.46, 10, 8), 0x2d2233, 0.06, 0.028, {
+    seed: 701,
+    scale: [1.05, 0.88, 1.15]
+  });
+  // Abdomen marking
+  addSketchyMesh(abdomen, new THREE.SphereGeometry(0.16, 7, 6), 0x9b2226, 0.03, 0.012, {
+    seed: 702,
+    position: [0, 0.28, -0.05],
+    scale: [1.1, 0.45, 1.4]
+  });
+
+  // Cephalothorax (head/chest)
+  const headPivot = makePivot(bodyRoot, 0, 0.02, 0.24);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.32, 9, 8), 0x3b2d44, 0.055, 0.022, {
+    seed: 705,
+    scale: [1.0, 0.82, 1.0]
+  });
+
+  // 3 Red Eyes
+  for (const [idx, ex] of [-0.14, 0, 0.14].entries()) {
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.065, 7, 6), 0xff3b3b, 0.025, 0.005, {
+      seed: 710 + idx,
+      position: [ex, 0.06, 0.28],
+      emissive: 0xaa1111,
+      emissiveIntensity: 0.4
+    });
+  }
+
+  // Fangs
+  const fangL = makePivot(headPivot, -0.1, -0.12, 0.26);
+  addSketchyMesh(fangL, new THREE.ConeGeometry(0.055, 0.22, 6), 0x1a141d, 0.03, 0.008, {
+    seed: 715,
+    position: [0, -0.08, 0.04],
+    rotation: [Math.PI * 0.82, 0, 0.12]
+  });
+  const fangR = makePivot(headPivot, 0.1, -0.12, 0.26);
+  addSketchyMesh(fangR, new THREE.ConeGeometry(0.055, 0.22, 6), 0x1a141d, 0.03, 0.008, {
+    seed: 716,
+    position: [0, -0.08, 0.04],
+    rotation: [Math.PI * 0.82, 0, -0.12]
+  });
+
+  // 8 Articulated Legs (4 per side)
+  const legs = {};
+  const legZ = [0.24, 0.08, -0.08, -0.24];
+  const legYaw = [0.48, 0.16, -0.16, -0.48];
+  for (let i = 0; i < 4; i++) {
+    for (const side of [-1, 1]) {
+      const key = `leg_${side < 0 ? 'L' : 'R'}${i}`;
+      const leg = makePivot(bodyRoot, side * 0.26, -0.04, legZ[i]);
+      leg.rotation.y = -side * legYaw[i];
+      // Upper femur
+      addSketchyMesh(leg, new THREE.CylinderGeometry(0.045, 0.035, 0.48, 6), 0x241b29, 0.038, 0.014, {
+        seed: 720 + i * 6 + side,
+        position: [side * 0.2, 0.1, 0],
+        rotation: [0, 0, -side * 1.1]
+      });
+      // Lower tibia
+      addSketchyMesh(leg, new THREE.CylinderGeometry(0.032, 0.018, 0.56, 6), 0x1c1520, 0.032, 0.012, {
+        seed: 722 + i * 6 + side,
+        position: [side * 0.44, -0.16, 0],
+        rotation: [0, 0, side * 0.28]
+      });
+      legs[key] = leg;
+    }
+  }
+
+  const rig = {
+    id: 'spider',
+    root,
+    joints: { bodyRoot, abdomen, headPivot, fangL, fangR, ...legs }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// ---------------------------------------------------------------------------
+// 8. CULTIST (Dark Cultist)
+// ---------------------------------------------------------------------------
+
+function buildCultistRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0, 0);
+
+  // Robe skirt/body
+  const robe = makePivot(bodyRoot, 0, 0.52, 0);
+  addSketchyMesh(robe, new THREE.ConeGeometry(0.5, 1.05, 9), 0x4a235a, 0.06, 0.025, {
+    seed: 801
+  });
+  // Robe gold/violet trim
+  addSketchyMesh(robe, new THREE.CylinderGeometry(0.47, 0.51, 0.1, 9), 0x6c3483, 0.04, 0.015, {
+    seed: 802,
+    position: [0, -0.45, 0]
+  });
+
+  // Hooded Head
+  const headPivot = makePivot(robe, 0, 0.58, 0);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.36, 9, 8), 0x2e1438, 0.055, 0.022, {
+    seed: 805,
+    scale: [1.0, 1.08, 1.05]
+  });
+  // Pointed hood tip
+  addSketchyMesh(headPivot, new THREE.ConeGeometry(0.24, 0.38, 7), 0x2e1438, 0.045, 0.018, {
+    seed: 806,
+    position: [0, 0.25, -0.18],
+    rotation: [-0.65, 0, 0]
+  });
+  // Dark face recess
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.22, 8, 7), 0x100814, 0.02, 0.008, {
+    seed: 807,
+    position: [0, -0.02, 0.2],
+    scale: [0.95, 0.9, 0.5]
+  });
+  // Glowing magenta eyes
+  const eyeL = addSketchyMesh(headPivot, new THREE.SphereGeometry(0.055, 6, 6), 0xe066ff, 0.02, 0.004, {
+    seed: 808,
+    position: [-0.1, 0.01, 0.3],
+    emissive: 0xc84bff,
+    emissiveIntensity: 0.7
+  });
+  const eyeR = addSketchyMesh(headPivot, new THREE.SphereGeometry(0.055, 6, 6), 0xe066ff, 0.02, 0.004, {
+    seed: 809,
+    position: [0.1, 0.01, 0.3],
+    emissive: 0xc84bff,
+    emissiveIntensity: 0.7
+  });
+
+  // Sleeved Arms
+  const leftArm = makePivot(robe, -0.34, 0.32, 0.05);
+  addSketchyMesh(leftArm, new THREE.ConeGeometry(0.14, 0.48, 7), 0x4a235a, 0.045, 0.016, {
+    seed: 812,
+    position: [0, -0.18, 0.08],
+    rotation: [0.35, 0, 0.25]
+  });
+
+  const rightArm = makePivot(robe, 0.34, 0.32, 0.05);
+  addSketchyMesh(rightArm, new THREE.ConeGeometry(0.14, 0.48, 7), 0x4a235a, 0.045, 0.016, {
+    seed: 814,
+    position: [0, -0.18, 0.08],
+    rotation: [0.35, 0, -0.25]
+  });
+
+  // Floating curse orb in front of hands
+  const curseOrb = makePivot(robe, 0, 0.22, 0.52);
+  addSketchyMesh(curseOrb, new THREE.SphereGeometry(0.17, 8, 7), 0xd946ef, 0.04, 0.018, {
+    seed: 816,
+    emissive: 0xa21caf,
+    emissiveIntensity: 0.65
+  });
+
+  const rig = {
+    id: 'cultist',
+    root,
+    joints: { bodyRoot, robe, headPivot, eyeL, eyeR, leftArm, rightArm, curseOrb }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// ---------------------------------------------------------------------------
+// 9. WARDEN (Iron Warden)
+// ---------------------------------------------------------------------------
+
+function buildWardenRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0, 0);
+
+  // Heavy Boots / Legs
+  const leftLeg = makePivot(bodyRoot, -0.2, 0.34, 0);
+  addSketchyMesh(leftLeg, new THREE.BoxGeometry(0.24, 0.36, 0.26), 0x3b4048, 0.045, 0.015, {
+    seed: 901,
+    position: [0, -0.16, 0]
+  });
+  const rightLeg = makePivot(bodyRoot, 0.2, 0.34, 0);
+  addSketchyMesh(rightLeg, new THREE.BoxGeometry(0.24, 0.36, 0.26), 0x3b4048, 0.045, 0.015, {
+    seed: 902,
+    position: [0, -0.16, 0]
+  });
+
+  // Armored Torso
+  const torso = makePivot(bodyRoot, 0, 0.68, 0);
+  addSketchyMesh(torso, new THREE.BoxGeometry(0.74, 0.68, 0.52), 0x59626e, 0.06, 0.022, {
+    seed: 905
+  });
+  // Chest plate buckle / belt
+  addSketchyMesh(torso, new THREE.BoxGeometry(0.78, 0.12, 0.55), 0x2c3036, 0.04, 0.012, {
+    seed: 906,
+    position: [0, -0.24, 0]
+  });
+
+  // Shoulder Pauldrons & Arms
+  const leftArm = makePivot(torso, -0.5, 0.2, 0);
+  addSketchyMesh(leftArm, new THREE.SphereGeometry(0.2, 7, 6), 0x6b7685, 0.05, 0.018, {
+    seed: 910
+  });
+  addSketchyMesh(leftArm, new THREE.BoxGeometry(0.2, 0.42, 0.22), 0x49505a, 0.045, 0.015, {
+    seed: 911,
+    position: [0, -0.24, 0.04]
+  });
+
+  const rightArm = makePivot(torso, 0.5, 0.2, 0);
+  addSketchyMesh(rightArm, new THREE.SphereGeometry(0.2, 7, 6), 0x6b7685, 0.05, 0.018, {
+    seed: 912
+  });
+  addSketchyMesh(rightArm, new THREE.BoxGeometry(0.2, 0.42, 0.22), 0x49505a, 0.045, 0.015, {
+    seed: 913,
+    position: [0, -0.24, 0.04]
+  });
+  // Heavy Iron Baton / Mace in right hand
+  addSketchyMesh(rightArm, new THREE.CylinderGeometry(0.05, 0.04, 0.52, 7), 0x2a2420, 0.03, 0.01, {
+    seed: 914,
+    position: [0, -0.44, 0.22],
+    rotation: [Math.PI * 0.4, 0, 0]
+  });
+  addSketchyMesh(rightArm, new THREE.SphereGeometry(0.14, 7, 6), 0x7d8896, 0.04, 0.016, {
+    seed: 915,
+    position: [0, -0.52, 0.44]
+  });
+
+  // Bucket Helmet & Red Visor Eyes
+  const headPivot = makePivot(torso, 0, 0.48, 0);
+  addSketchyMesh(headPivot, new THREE.BoxGeometry(0.52, 0.48, 0.48), 0x7d8896, 0.055, 0.02, {
+    seed: 920
+  });
+  // Visor slit
+  addSketchyMesh(headPivot, new THREE.BoxGeometry(0.38, 0.11, 0.08), 0x181416, 0.02, 0.005, {
+    seed: 921,
+    position: [0, 0.02, 0.23]
+  });
+  // Glowing red eyes
+  addSketchyMesh(headPivot, new THREE.BoxGeometry(0.08, 0.06, 0.04), 0xff4d4d, 0.015, 0.003, {
+    seed: 922,
+    position: [-0.09, 0.02, 0.26],
+    emissive: 0xcc1111,
+    emissiveIntensity: 0.6
+  });
+  addSketchyMesh(headPivot, new THREE.BoxGeometry(0.08, 0.06, 0.04), 0xff4d4d, 0.015, 0.003, {
+    seed: 923,
+    position: [0.09, 0.02, 0.26],
+    emissive: 0xcc1111,
+    emissiveIntensity: 0.6
+  });
+
+  const rig = {
+    id: 'warden',
+    root,
+    joints: { bodyRoot, torso, headPivot, leftArm, rightArm, leftLeg, rightLeg }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// ---------------------------------------------------------------------------
+// 10. GARGOYLE (Stone Gargoyle)
+// ---------------------------------------------------------------------------
+
+function buildGargoyleRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.85, 0);
+
+  // Stone Torso
+  const torso = makePivot(bodyRoot, 0, 0, 0);
+  addSketchyMesh(torso, new THREE.SphereGeometry(0.36, 9, 8), 0x737982, 0.055, 0.025, {
+    seed: 1001,
+    scale: [1.0, 1.15, 0.9]
+  });
+
+  // Head + Horns + Orange Eyes
+  const headPivot = makePivot(torso, 0, 0.44, 0.12);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.28, 8, 7), 0x737982, 0.05, 0.02, {
+    seed: 1005
+  });
+  for (const side of [-1, 1]) {
+    addSketchyMesh(headPivot, new THREE.ConeGeometry(0.09, 0.34, 6), 0x3f4348, 0.035, 0.014, {
+      seed: 1006 + side,
+      position: [side * 0.2, 0.24, -0.02],
+      rotation: [-0.25, 0, -side * 0.45]
+    });
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.055, 6, 6), 0xff922b, 0.02, 0.004, {
+      seed: 1008 + side,
+      position: [side * 0.11, 0.02, 0.24],
+      emissive: 0xd9480f,
+      emissiveIntensity: 0.55
+    });
+  }
+
+  // Clawed Legs
+  const leftLeg = makePivot(torso, -0.18, -0.32, 0);
+  addSketchyMesh(leftLeg, new THREE.CylinderGeometry(0.08, 0.06, 0.34, 6), 0x5a5f66, 0.04, 0.015, {
+    seed: 1012,
+    position: [0, -0.14, 0]
+  });
+  const rightLeg = makePivot(torso, 0.18, -0.32, 0);
+  addSketchyMesh(rightLeg, new THREE.CylinderGeometry(0.08, 0.06, 0.34, 6), 0x5a5f66, 0.04, 0.015, {
+    seed: 1013,
+    position: [0, -0.14, 0]
+  });
+
+  // Stone Wings
+  const buildStoneWing = (side) => {
+    const wing = makePivot(torso, side * 0.24, 0.16, -0.16);
+    addSketchyMesh(wing, new THREE.BoxGeometry(0.75, 0.42, 0.07), 0x5a5f66, 0.045, 0.022, {
+      seed: 1020 + side,
+      position: [side * 0.38, 0.14, 0],
+      rotation: [0.15, -side * 0.2, side * 0.28]
+    });
+    addSketchyMesh(wing, new THREE.ConeGeometry(0.14, 0.36, 5), 0x3f4348, 0.035, 0.015, {
+      seed: 1022 + side,
+      position: [side * 0.7, 0.36, 0],
+      rotation: [0, 0, -side * 0.65]
+    });
+    return wing;
+  };
+
+  const leftWing = buildStoneWing(-1);
+  const rightWing = buildStoneWing(1);
+
+  const rig = {
+    id: 'gargoyle',
+    root,
+    joints: { bodyRoot, torso, headPivot, leftLeg, rightLeg, leftWing, rightWing }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// ---------------------------------------------------------------------------
+// 11. BOSS CATERPILLAR (Giant Caterpillar Boss)
+// ---------------------------------------------------------------------------
+
+function buildBossCaterpillarRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.72, 0.55);
+
+  // Armored Dark Green Head
+  const headPivot = makePivot(bodyRoot, 0, 0.06, 0.22);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.66, 10, 9), 0x33691e, 0.075, 0.03, {
+    seed: 1101,
+    scale: [1.05, 0.95, 1.05]
+  });
+  // Fierce Yellow-Red Eyes
+  for (const side of [-1, 1]) {
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.13, 7, 6), 0xffc300, 0.035, 0.008, {
+      seed: 1102 + side,
+      position: [side * 0.3, 0.14, 0.55]
+    });
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.055, 6, 5), 0xb71c1c, 0.015, 0.003, {
+      seed: 1104 + side,
+      position: [side * 0.3, 0.14, 0.66]
+    });
+    // Antennae
+    addSketchyMesh(headPivot, new THREE.CylinderGeometry(0.035, 0.025, 0.45, 6), 0x558b2f, 0.03, 0.012, {
+      seed: 1106 + side,
+      position: [side * 0.24, 0.62, 0.2],
+      rotation: [0.35, 0, -side * 0.35]
+    });
+  }
+  // Mandibles
+  const mandibleL = makePivot(headPivot, -0.22, -0.22, 0.56);
+  addSketchyMesh(mandibleL, new THREE.ConeGeometry(0.09, 0.32, 6), 0x1b3a0f, 0.035, 0.012, {
+    seed: 1110,
+    position: [0.04, -0.06, 0.1],
+    rotation: [Math.PI * 0.65, 0, -0.35]
+  });
+  const mandibleR = makePivot(headPivot, 0.22, -0.22, 0.56);
+  addSketchyMesh(mandibleR, new THREE.ConeGeometry(0.09, 0.32, 6), 0x1b3a0f, 0.035, 0.012, {
+    seed: 1111,
+    position: [-0.04, -0.06, 0.1],
+    rotation: [Math.PI * 0.65, 0, 0.35]
+  });
+
+  // 4 Trailing Body Segments
+  const segments = {};
+  const segColors = [0x7cb342, 0x558b2f, 0x7cb342, 0x558b2f];
+  const segRadii = [0.58, 0.52, 0.45, 0.36];
+  const segZ = [-0.55, -1.25, -1.88, -2.42];
+  for (let i = 0; i < 4; i++) {
+    const seg = makePivot(bodyRoot, 0, -0.02 * i, segZ[i]);
+    const r = segRadii[i];
+    addSketchyMesh(seg, new THREE.SphereGeometry(r, 9, 8), segColors[i], 0.065, 0.025, {
+      seed: 1120 + i * 5
+    });
+    // Dorsal lime spot
+    addSketchyMesh(seg, new THREE.SphereGeometry(r * 0.38, 7, 6), 0xd4e157, 0.03, 0.01, {
+      seed: 1121 + i * 5,
+      position: [0, r * 0.82, 0],
+      scale: [1.0, 0.45, 1.0]
+    });
+    // Stubby legs
+    for (const side of [-1, 1]) {
+      addSketchyMesh(seg, new THREE.CylinderGeometry(0.055, 0.035, 0.32, 6), 0x1b3a0f, 0.035, 0.01, {
+        seed: 1123 + i * 5 + side,
+        position: [side * (r * 0.62), -r * 0.72, 0],
+        rotation: [0, 0, side * 0.35]
+      });
+    }
+    segments[`seg${i}`] = seg;
+  }
+
+  const rig = {
+    id: 'boss_caterpillar',
+    root,
+    joints: { bodyRoot, headPivot, mandibleL, mandibleR, ...segments }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
 /**
  * Factory creating an articulated 3D rig for the given entity ID.
  */
@@ -940,6 +1413,11 @@ export function createEntityRig(id) {
     case 'skeleton': return buildSkeletonRig();
     case 'bat': return buildBatRig();
     case 'boss_fly': return buildBossFlyRig();
+    case 'spider': return buildSpiderRig();
+    case 'cultist': return buildCultistRig();
+    case 'warden': return buildWardenRig();
+    case 'gargoyle': return buildGargoyleRig();
+    case 'boss_caterpillar': return buildBossCaterpillarRig();
     default:
       throw new Error(`Unknown entity rig id: ${id}`);
   }
@@ -951,8 +1429,22 @@ export function createEntityRig(id) {
 
 /**
  * Sets joint rotations, positions, and scales for `animName` at normalized time `progress01` in [0, 1).
+ * Supports 8-direction suffixes (`move_n`, `move_ne`, ..., `fly_sw`).
  */
-export function applyPose(rig, animName, progress01) {
+export function applyPose(rig, rawAnimName, progress01) {
+  const dirMatch = /^(move|fly)_(s|se|e|ne|n|nw|w|sw)$/.exec(rawAnimName);
+  const animName = dirMatch ? dirMatch[1] : rawAnimName;
+  const dirKey = dirMatch ? dirMatch[2] : null;
+
+  applyBasePose(rig, animName, progress01);
+
+  if (dirKey && rig.joints.bodyRoot) {
+    const baseRot = DIR8_ROT_Y[dirKey] || 0;
+    rig.joints.bodyRoot.rotation.y = rig.id === 'rat' ? baseRot - Math.PI / 2 : baseRot;
+  }
+}
+
+function applyBasePose(rig, animName, progress01) {
   resetRigToDefaults(rig);
   const t = ((progress01 % 1) + 1) % 1;
   const tau = Math.PI * 2;
@@ -1124,6 +1616,140 @@ export function applyPose(rig, animName, progress01) {
       j.thorax.rotation.x = 0.42;
       j.bodyRoot.position.z += surge * 0.26;
       j.abdomen.rotation.x = -0.25;
+    }
+    return;
+  }
+
+  if (rig.id === 'spider') {
+    if (animName === 'idle') {
+      j.bodyRoot.position.y += wave * 0.035;
+      j.abdomen.rotation.x = waveCos * 0.06;
+      for (let i = 0; i < 4; i++) {
+        const w = Math.sin(t * tau + i * 0.8) * 0.1;
+        j[`leg_L${i}`].rotation.z = w;
+        j[`leg_R${i}`].rotation.z = -w;
+      }
+    } else if (animName === 'move') {
+      j.bodyRoot.position.y += bounce * 0.08;
+      j.abdomen.rotation.z = waveCos * 0.08;
+      for (let i = 0; i < 4; i++) {
+        const phase = (i % 2 === 0 ? 1 : -1) * Math.sin(t * tau + 0.3);
+        j[`leg_L${i}`].rotation.y += phase * 0.28;
+        j[`leg_L${i}`].rotation.z = Math.max(0, phase) * 0.25;
+        j[`leg_R${i}`].rotation.y += phase * 0.28;
+        j[`leg_R${i}`].rotation.z = -Math.max(0, -phase) * 0.25;
+      }
+    } else if (animName === 'attack') {
+      const lunge = Math.sin(t * tau);
+      j.bodyRoot.position.z += Math.max(0, lunge) * 0.26;
+      j.bodyRoot.position.y += Math.max(0, lunge) * 0.12;
+      j.headPivot.rotation.x = -0.22 * Math.max(0, lunge);
+      j.fangL.rotation.y = -0.25 * Math.max(0, lunge);
+      j.fangR.rotation.y = 0.25 * Math.max(0, lunge);
+      j.leg_L0.rotation.z = 0.45 * Math.max(0, lunge);
+      j.leg_R0.rotation.z = -0.45 * Math.max(0, lunge);
+    }
+    return;
+  }
+
+  if (rig.id === 'cultist') {
+    j.curseOrb.rotation.y = t * tau;
+    if (animName === 'idle') {
+      j.bodyRoot.position.y += wave * 0.04;
+      j.headPivot.rotation.z = waveCos * 0.06;
+      j.leftArm.rotation.x = wave * 0.1;
+      j.rightArm.rotation.x = -wave * 0.1;
+      j.curseOrb.scale.setScalar(0.85 + bounce * 0.2);
+    } else if (animName === 'move') {
+      j.robe.rotation.x = 0.18;
+      j.bodyRoot.position.y += bounce * 0.08;
+      j.leftArm.rotation.x = 0.25 + wave * 0.25;
+      j.rightArm.rotation.x = 0.25 - wave * 0.25;
+      j.curseOrb.position.y += wave * 0.06;
+    } else if (animName === 'attack') {
+      const cast = Math.sin(t * tau - 0.2);
+      j.leftArm.rotation.x = -0.9 - Math.max(0, cast) * 0.4;
+      j.rightArm.rotation.x = -0.9 - Math.max(0, cast) * 0.4;
+      j.headPivot.rotation.x = -0.15;
+      j.curseOrb.scale.setScalar(1.0 + Math.max(0, cast) * 0.65);
+      j.curseOrb.position.z += Math.max(0, cast) * 0.25;
+    }
+    return;
+  }
+
+  if (rig.id === 'warden') {
+    if (animName === 'idle') {
+      j.torso.position.y += wave * 0.025;
+      j.headPivot.rotation.y = waveCos * 0.12;
+      j.rightArm.rotation.x = -0.15 + wave * 0.08;
+    } else if (animName === 'move') {
+      const s = Math.sin(t * tau + 0.35) * 0.55;
+      j.leftLeg.rotation.x = s;
+      j.rightLeg.rotation.x = -s;
+      j.leftArm.rotation.x = -s * 0.5;
+      j.rightArm.rotation.x = -0.2 + s * 0.4;
+      j.bodyRoot.position.y += bounce * 0.06;
+      j.torso.rotation.z = waveCos * 0.06;
+    } else if (animName === 'attack') {
+      const bash = Math.sin(t * tau - 0.2);
+      j.torso.rotation.y = -0.25 + bash * 0.4;
+      j.rightArm.rotation.x = -1.1 + bash * 1.15;
+      j.leftArm.rotation.x = -0.4;
+      j.bodyRoot.position.z += Math.max(0, bash) * 0.22;
+    }
+    return;
+  }
+
+  if (rig.id === 'gargoyle') {
+    const flap = Math.sin(t * tau + 0.3) * 0.72;
+    j.leftWing.rotation.z = -flap;
+    j.rightWing.rotation.z = flap;
+    j.bodyRoot.position.y += wave * 0.1;
+
+    if (animName === 'idle') {
+      j.headPivot.rotation.z = waveCos * 0.08;
+    } else if (animName === 'move') {
+      j.torso.rotation.x = 0.26;
+      j.leftLeg.rotation.x = 0.35;
+      j.rightLeg.rotation.x = 0.35;
+      j.bodyRoot.position.z += wave * 0.08;
+    } else if (animName === 'attack') {
+      const lunge = Math.sin(t * tau);
+      j.torso.rotation.x = 0.35 + lunge * 0.2;
+      j.headPivot.rotation.x = -0.2 + lunge * 0.3;
+      j.leftWing.rotation.z = -0.65;
+      j.rightWing.rotation.z = 0.65;
+      j.bodyRoot.position.z += Math.max(0, lunge) * 0.22;
+    }
+    return;
+  }
+
+  if (rig.id === 'boss_caterpillar') {
+    const slitherAmp = animName === 'move' ? 0.35 : 0.14;
+    for (let i = 0; i < 4; i++) {
+      const seg = j[`seg${i}`];
+      const phase = t * tau - i * 0.85;
+      seg.position.x += Math.sin(phase) * slitherAmp;
+      seg.position.y += Math.abs(Math.cos(phase)) * 0.08;
+    }
+
+    if (animName === 'idle') {
+      j.headPivot.position.y += wave * 0.06;
+      j.mandibleL.rotation.y = wave * 0.15;
+      j.mandibleR.rotation.y = -wave * 0.15;
+    } else if (animName === 'move') {
+      j.bodyRoot.position.y += bounce * 0.09;
+      j.headPivot.rotation.z = waveCos * 0.1;
+    } else if (animName === 'attack') {
+      const rear = Math.max(0, Math.sin(t * tau));
+      j.headPivot.position.y += rear * 0.32;
+      j.headPivot.rotation.x = -rear * 0.38;
+      j.mandibleL.rotation.y = -rear * 0.4;
+      j.mandibleR.rotation.y = rear * 0.4;
+    } else if (animName === 'dash') {
+      const surge = Math.sin(t * tau);
+      j.bodyRoot.position.z += surge * 0.3;
+      j.headPivot.rotation.x = 0.15;
     }
   }
 }

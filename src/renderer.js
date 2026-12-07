@@ -5,27 +5,38 @@ export class SpriteBank {
     this.manifest = null;
     this.images = new Map();
     this.ready = false;
+    this.hdMode = false;
   }
 
-  async load() {
+  async load(hdMode = this.hdMode) {
+    this.hdMode = Boolean(hdMode);
+    const manifestFile = this.hdMode ? 'sprites/hd_manifest.json' : 'sprites/manifest.json';
     try {
-      const res = await fetch('sprites/manifest.json', { cache: 'no-store' });
+      let res = await fetch(manifestFile, { cache: 'no-store' });
+      if (!res.ok && this.hdMode) {
+        this.hdMode = false;
+        res = await fetch('sprites/manifest.json', { cache: 'no-store' });
+      }
       if (!res.ok) return;
-      this.manifest = await res.json();
-      const entries = Object.entries(this.manifest);
+      const manifest = await res.json();
+      const nextImages = new Map();
+      const entries = Object.entries(manifest);
+      const bust = Date.now();
       await Promise.all(
         entries.map(([id, spec]) =>
           new Promise((resolve) => {
             const img = new Image();
             img.onload = () => {
-              this.images.set(id, img);
+              nextImages.set(id, img);
               resolve();
             };
             img.onerror = () => resolve();
-            img.src = spec.file + '?v=' + Date.now();
+            img.src = spec.file + '?v=' + bust;
           })
         )
       );
+      this.manifest = manifest;
+      this.images = nextImages;
       this.ready = this.images.size > 0;
     } catch {
       this.ready = false;
@@ -47,6 +58,10 @@ export class SpriteBank {
     ctx.save();
     ctx.translate(x, y);
     if (flipX) ctx.scale(-1, 1);
+    if (this.hdMode) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
     const filters = [];
     if (extraFilter) filters.push(extraFilter);
     if (flash) filters.push('brightness(2.2) contrast(1.2)');
@@ -555,6 +570,7 @@ export function renderGame(ctx, state, sprites) {
     ctx.fill();
 
     const size = e.isBoss ? 128 : 74;
+    const isDirAnim = e.anim.startsWith('move_') || e.anim.startsWith('fly_');
     const drew = sprites.drawFrame(
       ctx,
       e.kind,
@@ -563,7 +579,7 @@ export function renderGame(ctx, state, sprites) {
       e.x,
       e.y - 4,
       size,
-      e.facingLeft,
+      isDirAnim ? false : e.facingLeft,
       e.hitFlash > 0
     );
 

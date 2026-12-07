@@ -1,0 +1,680 @@
+﻿{
+  "player": {
+    "file": "sprites/hd_player.png",
+    "frameWidth": 192,
+    "frameHeight": 192,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 16
+      },
+      "walk_down": {
+        "row": 1,
+        "frames": 8,
+        "fps": 16
+      },
+      "walk_up": {
+        "row": 2,
+        "frames": 8,
+        "fps": 16
+      },
+      "walk_side": {
+        "row": 3,
+        "frames": 8,
+        "fps": 16
+      },
+      "punch": {
+        "row": 4,
+        "frames": 8,
+        "fps": 16
+      },
+      "slingshot": {
+        "row": 5,
+        "frames": 8,
+        "fps": 16
+      }
+    }
+  },
+  "rat": {
+    "file": "sprites/hd_rat.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 16
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 16
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 16
+      }
+    }
+  },
+  "slime": {
+    "file": "sprites/hd_slime.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 14
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 14
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 14
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 14
+      }
+    }
+  },
+  "skeleton": {
+    "file": "sprites/hd_skeleton.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 16
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 16
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 16
+      }
+    }
+  },
+  "bat": {
+    "file": "sprites/hd_bat.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 20
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 20
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 20
+      }
+    }
+  },
+  "boss_fly": {
+    "file": "sprites/hd_boss_fly.png",
+    "frameWidth": 288,
+    "frameHeight": 288,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly": {
+        "row": 1,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 20
+      },
+      "fly_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 20
+      },
+      "spit": {
+        "row": 10,
+        "frames": 8,
+        "fps": 20
+      },
+      "dash": {
+        "row": 11,
+        "frames": 8,
+        "fps": 20
+      }
+    }
+  },
+  "spider": {
+    "file": "sprites/hd_spider.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 20
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 20
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 20
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 20
+      }
+    }
+  },
+  "cultist": {
+    "file": "sprites/hd_cultist.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 16
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 16
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 16
+      }
+    }
+  },
+  "warden": {
+    "file": "sprites/hd_warden.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 16
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 16
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 16
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 16
+      }
+    }
+  },
+  "gargoyle": {
+    "file": "sprites/hd_gargoyle.png",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 18
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 18
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 18
+      }
+    }
+  },
+  "boss_caterpillar": {
+    "file": "sprites/hd_boss_caterpillar.png",
+    "frameWidth": 288,
+    "frameHeight": 288,
+    "cols": 8,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 8,
+        "fps": 18
+      },
+      "move": {
+        "row": 1,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_s": {
+        "row": 2,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_se": {
+        "row": 3,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_e": {
+        "row": 4,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_ne": {
+        "row": 5,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_n": {
+        "row": 6,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_nw": {
+        "row": 7,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_w": {
+        "row": 8,
+        "frames": 8,
+        "fps": 18
+      },
+      "move_sw": {
+        "row": 9,
+        "frames": 8,
+        "fps": 18
+      },
+      "attack": {
+        "row": 10,
+        "frames": 8,
+        "fps": 18
+      },
+      "dash": {
+        "row": 11,
+        "frames": 8,
+        "fps": 18
+      }
+    }
+  }
+}

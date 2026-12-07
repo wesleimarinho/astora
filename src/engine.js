@@ -32,6 +32,12 @@ function resolveObstacles(entity, obstacles) {
   }
 }
 
+const DIR8 = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
+function vectorToDir8(vx, vy) {
+  const oct = Math.round(Math.atan2(vy, vx) / (Math.PI / 4));
+  return DIR8[((oct % 8) + 8) % 8];
+}
+
 export class GameEngine {
   constructor(canvas, minimapCanvas, sprites, ui) {
     this.canvas = canvas;
@@ -1099,6 +1105,12 @@ export class GameEngine {
             e.actionTimer = 1.25;
           }
         }
+      }
+
+      if (e.anim === 'move' || e.anim === 'fly') {
+        const moveMag = Math.hypot(e.vx, e.vy);
+        const dir = moveMag > 8 ? vectorToDir8(e.vx, e.vy) : vectorToDir8(dx, dy);
+        e.anim = `${e.anim}_${dir}`;
       }
 
       e.x += (e.vx + e.kbX) * dt;
