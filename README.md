@@ -1,4 +1,4 @@
-# Fuga da Cela (Prison Escape Roguelike)
+# Astora (Prison Escape Roguelike)
 
 Jogo estilo *Binding of Isaac* com estética de traços mal desenhados à mão, mapa aleatório recriado a cada run, 4 tipos de salas/inimigos, itens de sorte (Estilingue e Balde de Lava) e Boss Mosca Gigante — com modelos 3D em Three.js que exportam spritesheets PNG programaticamente.
 
