@@ -32,10 +32,10 @@ export function createEnemy(kind, x, y, floor = 1) {
     slime: { hp: 6, maxHp: 6, speed: 78, radius: 22, flying: false, damage: 1, score: 15 },
     skeleton: { hp: 7, maxHp: 7, speed: 95, radius: 20, flying: false, damage: 1, score: 20 },
     bat: { hp: 4, maxHp: 4, speed: 132, radius: 18, flying: true, damage: 1, score: 15 },
-    spider: { hp: 9, maxHp: 9, speed: 155, radius: 19, flying: false, damage: 2, score: 25 },
-    cultist: { hp: 10, maxHp: 10, speed: 78, radius: 20, flying: false, damage: 2, score: 30 },
-    warden: { hp: 14, maxHp: 14, speed: 88, radius: 23, flying: false, damage: 2, score: 35 },
-    gargoyle: { hp: 13, maxHp: 13, speed: 108, radius: 22, flying: true, damage: 2, score: 35 },
+    spider: { hp: 9, maxHp: 9, speed: 155, radius: 19, flying: false, damage: 1.5, score: 25 },
+    cultist: { hp: 10, maxHp: 10, speed: 78, radius: 20, flying: false, damage: 1.5, score: 30 },
+    warden: { hp: 14, maxHp: 14, speed: 88, radius: 23, flying: false, damage: 1.5, score: 35 },
+    gargoyle: { hp: 13, maxHp: 13, speed: 108, radius: 22, flying: true, damage: 1.5, score: 35 },
     boss_fly: {
       hp: 48,
       maxHp: 48,
@@ -54,7 +54,7 @@ export function createEnemy(kind, x, y, floor = 1) {
       radius: 40,
       flying: false,
       isBoss: true,
-      damage: 2,
+      damage: 1.5,
       name: 'LAGARTA GIGANTE',
       score: 300
     }
@@ -94,8 +94,8 @@ export function createLavaPool(x, y) {
     x,
     y,
     radius: 23,
-    life: 3.6,
-    maxLife: 3.6,
+    life: 2.16,
+    maxLife: 2.16,
     phase: Math.random() * Math.PI * 2
   };
 }

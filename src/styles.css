@@ -57,6 +57,13 @@ body {
 }
 
 .heart-full { color: #e2453c; text-shadow: 1px 1px 0 #000; }
+.heart-half {
+  background: linear-gradient(90deg, #e2453c 50%, #4d423c 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(1px 1px 0 #000);
+}
 .heart-empty { color: #4d423c; text-shadow: 1px 1px 0 #000; }
 
 .gear-row {

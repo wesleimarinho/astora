@@ -44,7 +44,9 @@ const ui = {
     for (let i = 0; i < player.maxHp; i++) {
       const span = document.createElement('span');
       span.textContent = '♥';
-      span.className = i < player.hp ? 'heart-full' : 'heart-empty';
+      if (player.hp >= i + 1) span.className = 'heart-full';
+      else if (player.hp >= i + 0.5) span.className = 'heart-half';
+      else span.className = 'heart-empty';
       heartsEl.appendChild(span);
     }
     weaponBadge.textContent =
