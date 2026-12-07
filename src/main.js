@@ -38,7 +38,7 @@ const ui = {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
   },
-  updateHud(player, room) {
+  updateHud(player, room, floor = 1) {
     heartsEl.innerHTML = '';
     for (let i = 0; i < player.maxHp; i++) {
       const span = document.createElement('span');
@@ -46,14 +46,23 @@ const ui = {
       span.className = i < player.hp ? 'heart-full' : 'heart-empty';
       heartsEl.appendChild(span);
     }
-    weaponBadge.textContent = player.weapon === 'slingshot' ? '🪃 Estilingue (Q)' : '✊ Soco';
+    weaponBadge.textContent =
+      player.weapon === 'boleadeira'
+        ? '🪢 Boleadeira (Q)'
+        : player.weapon === 'slingshot'
+          ? '🪃 Estilingue (Q)'
+          : '✊ Soco';
     lavaBadge.classList.toggle('hidden', !player.hasLavaBucket);
-    roomTitle.textContent = room.title;
+    roomTitle.textContent = `Fase ${floor} • ${room.title}`;
   },
   updateBossBar(boss) {
     if (!boss) {
       bossBarWrap.classList.add('hidden');
       return;
+    }
+    const bossNameEl = bossBarWrap.querySelector('.boss-name');
+    if (bossNameEl) {
+      bossNameEl.textContent = boss.name || 'MOSCA GIGANTE';
     }
     bossBarWrap.classList.remove('hidden');
     bossBarFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;

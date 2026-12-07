@@ -11,8 +11,9 @@ export function createPlayer(x, y) {
     facing: 'down', // 'down' | 'up' | 'left' | 'right'
     aimX: 0,
     aimY: 1,
-    weapon: 'punch', // 'punch' | 'slingshot'
+    weapon: 'punch', // 'punch' | 'slingshot' | 'boleadeira'
     hasSlingshot: false,
+    hasBoleadeira: false,
     hasLavaBucket: false,
     attackCd: 0,
     attackAnimTimer: 0,
@@ -24,15 +25,43 @@ export function createPlayer(x, y) {
   };
 }
 
-export function createEnemy(kind, x, y) {
+export function createEnemy(kind, x, y, floor = 1) {
   const specs = {
-    rat: { hp: 4, maxHp: 4, speed: 145, radius: 18, flying: false, score: 10 },
-    slime: { hp: 6, maxHp: 6, speed: 78, radius: 22, flying: false, score: 15 },
-    skeleton: { hp: 7, maxHp: 7, speed: 95, radius: 20, flying: false, score: 20 },
-    bat: { hp: 4, maxHp: 4, speed: 132, radius: 18, flying: true, score: 15 },
-    boss_fly: { hp: 48, maxHp: 48, speed: 108, radius: 42, flying: true, isBoss: true, score: 150 }
+    rat: { hp: 4, maxHp: 4, speed: 145, radius: 18, flying: false, damage: 1, score: 10 },
+    slime: { hp: 6, maxHp: 6, speed: 78, radius: 22, flying: false, damage: 1, score: 15 },
+    skeleton: { hp: 7, maxHp: 7, speed: 95, radius: 20, flying: false, damage: 1, score: 20 },
+    bat: { hp: 4, maxHp: 4, speed: 132, radius: 18, flying: true, damage: 1, score: 15 },
+    spider: { hp: 9, maxHp: 9, speed: 155, radius: 19, flying: false, damage: 2, score: 25 },
+    cultist: { hp: 10, maxHp: 10, speed: 78, radius: 20, flying: false, damage: 2, score: 30 },
+    warden: { hp: 14, maxHp: 14, speed: 88, radius: 23, flying: false, damage: 2, score: 35 },
+    gargoyle: { hp: 13, maxHp: 13, speed: 108, radius: 22, flying: true, damage: 2, score: 35 },
+    boss_fly: {
+      hp: 48,
+      maxHp: 48,
+      speed: 108,
+      radius: 42,
+      flying: true,
+      isBoss: true,
+      damage: 1,
+      name: 'MOSCA GIGANTE',
+      score: 150
+    },
+    boss_caterpillar: {
+      hp: 92,
+      maxHp: 92,
+      speed: 112,
+      radius: 40,
+      flying: false,
+      isBoss: true,
+      damage: 2,
+      name: 'LAGARTA GIGANTE',
+      score: 300
+    }
   };
-  const s = specs[kind];
+  const base = specs[kind];
+  const hpScale = floor > 2 ? 1 + (floor - 2) * 0.22 : 1;
+  const scaledHp = Math.round(base.hp * hpScale);
+  const s = { ...base, hp: scaledHp, maxHp: scaledHp };
   return {
     kind,
     x,
@@ -50,7 +79,8 @@ export function createEnemy(kind, x, y) {
     dashVx: 0,
     dashVy: 0,
     hitFlash: 0,
-    lavaTick: 0
+    lavaTick: 0,
+    summoned: false
   };
 }
 

@@ -10,6 +10,13 @@ export const ENEMY_ROOM_TYPES = [
   { key: 'belfry', title: 'Torre dos Morcegos', enemy: 'bat', floorTint: '#252430' }
 ];
 
+export const DEEP_ENEMY_ROOM_TYPES = [
+  { key: 'spider_nest', title: 'Ninho das Aranhas', enemy: 'spider', support: 'bat', floorTint: '#26202b' },
+  { key: 'cult_sanctum', title: 'Altar do Culto', enemy: 'cultist', support: 'skeleton', floorTint: '#2c1f2e' },
+  { key: 'warden_hall', title: 'Pátio dos Guardas', enemy: 'warden', support: 'rat', floorTint: '#262930' },
+  { key: 'gargoyle_spire', title: 'Galeria das Gárgulas', enemy: 'gargoyle', support: 'cultist', floorTint: '#29292e' }
+];
+
 const DIRS = [
   { name: 'N', dx: 0, dy: -1, opp: 'S' },
   { name: 'S', dx: 0, dy: 1, opp: 'N' },
@@ -34,15 +41,22 @@ function keyOf(x, y) {
   return `${x},${y}`;
 }
 
-function makeObstacles(roomType) {
+function makeObstacles(roomType, floor = 1) {
   if (roomType === 'start' || roomType === 'treasure') return [];
   if (roomType === 'boss') {
-    return [
+    const base = [
       { x: 210, y: 170, w: 54, h: 54, kind: 'pillar' },
       { x: 696, y: 170, w: 54, h: 54, kind: 'pillar' },
       { x: 210, y: 376, w: 54, h: 54, kind: 'pillar' },
       { x: 696, y: 376, w: 54, h: 54, kind: 'pillar' }
     ];
+    if (floor >= 2) {
+      base.push(
+        { x: 453, y: 145, w: 54, h: 46, kind: 'crate' },
+        { x: 453, y: 409, w: 54, h: 46, kind: 'crate' }
+      );
+    }
+    return base;
   }
   const patterns = [
     [
@@ -59,11 +73,43 @@ function makeObstacles(roomType) {
     ],
     []
   ];
-  return patterns[randInt(0, patterns.length - 1)].map((o) => ({ ...o }));
+
+  const deepPatterns = [
+    [
+      { x: 240, y: 175, w: 56, h: 56, kind: 'pillar' },
+      { x: 664, y: 175, w: 56, h: 56, kind: 'pillar' },
+      { x: 240, y: 369, w: 56, h: 56, kind: 'pillar' },
+      { x: 664, y: 369, w: 56, h: 56, kind: 'pillar' },
+      { x: 452, y: 272, w: 56, h: 56, kind: 'crate' }
+    ],
+    [
+      { x: 310, y: 190, w: 56, h: 56, kind: 'crate' },
+      { x: 310, y: 252, w: 56, h: 56, kind: 'crate' },
+      { x: 594, y: 292, w: 56, h: 56, kind: 'crate' },
+      { x: 594, y: 354, w: 56, h: 56, kind: 'crate' }
+    ],
+    [
+      { x: 230, y: 272, w: 56, h: 56, kind: 'pillar' },
+      { x: 452, y: 170, w: 56, h: 56, kind: 'crate' },
+      { x: 452, y: 374, w: 56, h: 56, kind: 'crate' },
+      { x: 674, y: 272, w: 56, h: 56, kind: 'pillar' }
+    ],
+    [
+      { x: 280, y: 185, w: 56, h: 56, kind: 'pillar' },
+      { x: 624, y: 185, w: 56, h: 56, kind: 'crate' },
+      { x: 280, y: 359, w: 56, h: 56, kind: 'crate' },
+      { x: 624, y: 359, w: 56, h: 56, kind: 'pillar' }
+    ]
+  ];
+
+  const pool = floor >= 2 ? deepPatterns : patterns;
+  return pool[randInt(0, pool.length - 1)].map((o) => ({ ...o }));
 }
 
-export function generateDungeon() {
-  const targetCount = randInt(9, 11);
+export function generateDungeon(floor = 1) {
+  const minRooms = Math.min(22, 9 + (floor - 1) * 4);
+  const maxRooms = Math.min(26, 11 + (floor - 1) * 5);
+  const targetCount = randInt(minRooms, maxRooms);
   const rooms = new Map();
   const queue = [{ x: 3, y: 3, dist: 0 }];
   rooms.set(keyOf(3, 3), {
@@ -71,17 +117,20 @@ export function generateDungeon() {
     y: 3,
     dist: 0,
     type: 'start',
-    title: 'Cela Inicial',
-    floorTint: '#302a25',
+    title: floor === 1 ? 'Cela Inicial' : `Subsolo ${floor}`,
+    floorTint: floor >= 2 ? '#252129' : '#302a25',
     doors: { N: false, S: false, W: false, E: false },
     cleared: true,
     visited: true,
     obstacles: [],
     spawns: [],
-    pickups: []
+    pickups: [],
+    trapdoor: null
   });
 
-  while (rooms.size < targetCount) {
+  let attempts = 0;
+  while (rooms.size < targetCount && attempts < 600) {
+    attempts++;
     const baseList = Array.from(rooms.values());
     const base = baseList[randInt(0, baseList.length - 1)];
     const dir = DIRS[randInt(0, DIRS.length - 1)];
@@ -91,12 +140,14 @@ export function generateDungeon() {
     const k = keyOf(nx, ny);
     if (rooms.has(k)) continue;
 
-    // Isaac rule: avoid 2x2 loops by limiting neighbor count to 1 when expanding
+    // Isaac rule: avoid 2x2 loops by limiting neighbor count to 1 when expanding,
+    // but allow occasional loops on deeper floors for more complex layouts
     let neighborCount = 0;
     for (const d of DIRS) {
       if (rooms.has(keyOf(nx + d.dx, ny + d.dy))) neighborCount++;
     }
-    if (neighborCount > 1) continue;
+    const allowLoop = floor >= 2 && neighborCount === 2 && Math.random() < 0.22;
+    if (neighborCount > 1 && !allowLoop) continue;
 
     rooms.set(k, {
       x: nx,
@@ -104,13 +155,14 @@ export function generateDungeon() {
       dist: Math.abs(nx - 3) + Math.abs(ny - 3),
       type: 'combat',
       title: 'Corredor',
-      floorTint: '#2f2925',
+      floorTint: floor >= 2 ? '#27222b' : '#2f2925',
       doors: { N: false, S: false, W: false, E: false },
       cleared: false,
       visited: false,
       obstacles: [],
       spawns: [],
-      pickups: []
+      pickups: [],
+      trapdoor: null
     });
     queue.push({ x: nx, y: ny, dist: Math.abs(nx - 3) + Math.abs(ny - 3) });
   }
@@ -128,10 +180,12 @@ export function generateDungeon() {
   nonStart.sort((a, b) => b.dist - a.dist);
   const bossRoom = nonStart[0];
   bossRoom.type = 'boss';
-  bossRoom.title = 'Sala da Mosca Gigante';
-  bossRoom.floorTint = '#352222';
-  bossRoom.obstacles = makeObstacles('boss');
-  bossRoom.spawns = [{ kind: 'boss_fly', x: ROOM_W / 2, y: ROOM_H / 2 - 40 }];
+  bossRoom.title = floor === 1 ? 'Sala da Mosca Gigante' : 'Toca da Lagarta Gigante';
+  bossRoom.floorTint = floor === 1 ? '#352222' : '#242e1e';
+  bossRoom.obstacles = makeObstacles('boss', floor);
+  bossRoom.spawns = [
+    { kind: floor === 1 ? 'boss_fly' : 'boss_caterpillar', x: ROOM_W / 2, y: ROOM_H / 2 - 40 }
+  ];
 
   // Pick up to 2 treasure rooms (prefer dead-ends not adjacent to start if possible)
   const candidates = nonStart.slice(1).sort((a, b) => {
@@ -141,10 +195,18 @@ export function generateDungeon() {
   });
 
   const treasureRooms = candidates.slice(0, Math.min(2, candidates.length));
-  const luckyItems = shuffle([
-    Math.random() < 0.8 ? 'slingshot' : 'heart',
-    Math.random() < 0.75 ? 'lava_bucket' : 'heart'
-  ]);
+  const luckyItems =
+    floor === 1
+      ? shuffle([
+          Math.random() < 0.8 ? 'slingshot' : 'heart',
+          Math.random() < 0.75 ? 'lava_bucket' : 'heart'
+        ])
+      : floor === 2
+        ? shuffle(['boleadeira', Math.random() < 0.7 ? 'max_heart' : 'heart'])
+        : shuffle([
+            Math.random() < 0.7 ? 'max_heart' : 'heart',
+            Math.random() < 0.5 ? 'lava_bucket' : 'max_heart'
+          ]);
 
   treasureRooms.forEach((tr, idx) => {
     tr.type = 'treasure';
@@ -155,31 +217,44 @@ export function generateDungeon() {
     tr.pickups = [{ kind: luckyItems[idx] || 'heart', x: ROOM_W / 2, y: ROOM_H / 2 }];
   });
 
-  // Assign the 4 distinct enemy room types to remaining combat rooms
+  // Assign enemy room types to remaining combat rooms
   const combatRooms = nonStart.filter((r) => r.type === 'combat');
-  const shuffledTypes = shuffle(ENEMY_ROOM_TYPES);
+  const typePool = floor >= 2 ? DEEP_ENEMY_ROOM_TYPES : ENEMY_ROOM_TYPES;
+  const shuffledTypes = shuffle(typePool);
+
+  const spots = [
+    { x: 200, y: 155 },
+    { x: 760, y: 155 },
+    { x: 200, y: 445 },
+    { x: 760, y: 445 },
+    { x: 480, y: 140 },
+    { x: 480, y: 460 },
+    { x: 175, y: 300 },
+    { x: 785, y: 300 }
+  ];
 
   combatRooms.forEach((cr, idx) => {
     const spec = shuffledTypes[idx % shuffledTypes.length];
     cr.roomArchetype = spec.key;
     cr.title = spec.title;
     cr.floorTint = spec.floorTint;
-    cr.obstacles = makeObstacles(spec.key);
+    cr.obstacles = makeObstacles(spec.key, floor);
 
-    const count = randInt(3, 4);
-    const spots = [
-      { x: 220, y: 170 },
-      { x: 740, y: 170 },
-      { x: 220, y: 430 },
-      { x: 740, y: 430 },
-      { x: 480, y: 150 },
-      { x: 480, y: 450 }
-    ];
+    const minCount = floor === 1 ? 3 : Math.min(5, 3 + floor - 1);
+    const maxCount = floor === 1 ? 4 : Math.min(7, 4 + floor);
+    const count = randInt(minCount, maxCount);
     const chosen = shuffle(spots).slice(0, count);
-    cr.spawns = chosen.map((p) => ({ kind: spec.enemy, x: p.x, y: p.y }));
+    cr.spawns = chosen.map((p, sIdx) => {
+      const kind =
+        floor >= 2 && spec.support && sIdx === count - 1 && Math.random() < 0.65
+          ? spec.support
+          : spec.enemy;
+      return { kind, x: p.x, y: p.y };
+    });
   });
 
   return {
+    floor,
     rooms,
     currentKey: keyOf(3, 3)
   };

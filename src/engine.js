@@ -56,10 +56,19 @@ export class GameEngine {
       this.keys.add(code);
       if (code === 'KeyQ' && this.running && !this.ended) {
         const p = this.state.player;
-        if (p.hasSlingshot) {
-          p.weapon = p.weapon === 'punch' ? 'slingshot' : 'punch';
+        const unlocked = ['punch'];
+        if (p.hasSlingshot) unlocked.push('slingshot');
+        if (p.hasBoleadeira) unlocked.push('boleadeira');
+        if (unlocked.length > 1) {
+          const nextIdx = (unlocked.indexOf(p.weapon) + 1) % unlocked.length;
+          p.weapon = unlocked[nextIdx];
           this._syncHud();
-          this.ui.showToast(p.weapon === 'slingshot' ? 'Arma: Estilingue' : 'Arma: Soco');
+          const names = {
+            punch: 'Arma: Soco',
+            slingshot: 'Arma: Estilingue',
+            boleadeira: 'Arma: Boleadeira'
+          };
+          this.ui.showToast(names[p.weapon]);
         }
       }
       if (code === 'KeyR' && (this.running || this.ended)) {
@@ -86,13 +95,15 @@ export class GameEngine {
   }
 
   startNewRun() {
-    const dungeon = generateDungeon();
+    const floor = 1;
+    const dungeon = generateDungeon(floor);
     for (const r of dungeon.rooms.values()) {
       r._allRooms = dungeon.rooms;
     }
     const startRoom = dungeon.rooms.get(dungeon.currentKey);
 
     this.state = {
+      floor,
       dungeon,
       room: startRoom,
       player: createPlayer(ROOM_W / 2, ROOM_H / 2),
@@ -110,6 +121,31 @@ export class GameEngine {
     this.ended = false;
     this.ui.hideOverlays();
     this.ui.showHud();
+    this._syncHud();
+    renderMinimap(this.minimapCanvas, dungeon);
+  }
+
+  _nextFloor() {
+    this.state.floor += 1;
+    const floor = this.state.floor;
+    const dungeon = generateDungeon(floor);
+    for (const r of dungeon.rooms.values()) {
+      r._allRooms = dungeon.rooms;
+    }
+    const startRoom = dungeon.rooms.get(dungeon.currentKey);
+
+    this.state.dungeon = dungeon;
+    this.state.room = startRoom;
+    this.state.enemies = [];
+    this.state.projectiles = [];
+    this.state.lavaPools = [];
+    this.state.particles = [];
+    this.state.floatTexts = [];
+    this.state.player.x = ROOM_W / 2;
+    this.state.player.y = ROOM_H / 2;
+
+    sfx.descend();
+    this.ui.showToast(`Fase ${floor} — Masmorra mais profunda e perigosa!`);
     this._syncHud();
     renderMinimap(this.minimapCanvas, dungeon);
   }
@@ -151,7 +187,9 @@ export class GameEngine {
     else { player.x = WALL_T + 34; player.y = ROOM_H / 2; }
 
     if (!nextRoom.cleared && nextRoom.spawns.length > 0) {
-      this.state.enemies = nextRoom.spawns.map((s) => createEnemy(s.kind, s.x, s.y));
+      this.state.enemies = nextRoom.spawns.map((s) =>
+        createEnemy(s.kind, s.x, s.y, this.state.floor)
+      );
       if (nextRoom.type === 'boss') {
         sfx.bossRoar();
       }
@@ -206,7 +244,7 @@ export class GameEngine {
       this.ended = true;
       this.ui.showEnd(
         'VOCÊ CAIU NA PRISÃO',
-        `Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
+        `Fase: ${this.state.floor} | Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
         false
       );
     }
@@ -306,7 +344,31 @@ export class GameEngine {
     if (wantsAttack && player.attackCd <= 0) {
       player.aimX = ax;
       player.aimY = ay;
-      if (player.weapon === 'slingshot' && player.hasSlingshot) {
+      if (player.weapon === 'boleadeira' && player.hasBoleadeira) {
+        player.attackCd = 0.42;
+        player.attackAnimTimer = 0.24;
+        player.attackAnimKind = 'slingshot';
+        sfx.slingshot();
+        const baseAng = Math.atan2(ay, ax);
+        for (let k = -1; k <= 1; k++) {
+          const a = baseAng + k * 0.22;
+          const vx = Math.cos(a) * 500;
+          const vy = Math.sin(a) * 500;
+          projectiles.push(
+            createProjectile({
+              x: player.x + Math.cos(a) * 18,
+              y: player.y + Math.sin(a) * 18,
+              vx,
+              vy,
+              radius: 7,
+              damage: 2,
+              fromPlayer: true,
+              kind: 'pebble',
+              life: 1.05
+            })
+          );
+        }
+      } else if (player.weapon === 'slingshot' && player.hasSlingshot) {
         player.attackCd = 0.28;
         player.attackAnimTimer = 0.22;
         player.attackAnimKind = 'slingshot';
@@ -340,7 +402,20 @@ export class GameEngine {
       }
     }
 
-    // 3. Pickups
+    // 3. Trapdoor check (descend to next floor)
+    if (room.trapdoor) {
+      room.trapdoor.cooldown = Math.max(0, room.trapdoor.cooldown - dt);
+      if (
+        room.trapdoor.cooldown <= 0 &&
+        Math.hypot(player.x - room.trapdoor.x, player.y - room.trapdoor.y) <
+          player.radius + room.trapdoor.radius - 8
+      ) {
+        this._nextFloor();
+        return;
+      }
+    }
+
+    // 4. Pickups
     for (let i = room.pickups.length - 1; i >= 0; i--) {
       const pk = room.pickups[i];
       if (Math.hypot(player.x - pk.x, player.y - pk.y) < player.radius + 24) {
@@ -349,9 +424,17 @@ export class GameEngine {
           player.hasSlingshot = true;
           player.weapon = 'slingshot';
           this.ui.showToast('Você achou um ESTILINGUE! (Q para trocar)');
+        } else if (pk.kind === 'boleadeira') {
+          player.hasBoleadeira = true;
+          player.weapon = 'boleadeira';
+          this.ui.showToast('Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)');
         } else if (pk.kind === 'lava_bucket') {
           player.hasLavaBucket = true;
           this.ui.showToast('Você achou o BALDE DE LAVA! Deixe rastro de fogo!');
+        } else if (pk.kind === 'max_heart') {
+          player.maxHp += 1;
+          player.hp = Math.min(player.maxHp, player.hp + 2);
+          this.ui.showToast('+1 Coração Máximo!');
         } else if (pk.kind === 'heart') {
           player.hp = Math.min(player.maxHp, player.hp + 2);
           this.ui.showToast('+2 Corações!');
@@ -392,14 +475,18 @@ export class GameEngine {
         if (e.isBoss) {
           enemies.splice(i, 1);
           room.cleared = true;
-          this.ended = true;
+          this.state.roomsCleared++;
+          sfx.door();
+          room.trapdoor = {
+            x: ROOM_W / 2,
+            y: ROOM_H / 2,
+            radius: 28,
+            cooldown: 0.75
+          };
+          this._spawnParticles(ROOM_W / 2, ROOM_H / 2, '#9b59b6', 18);
+          this.ui.showToast('Chefe derrotado! Entre no buraco no chão para descer!');
           this._syncHud();
-          this.ui.showEnd(
-            'VOCÊ FUGIU DA PRISÃO!',
-            `A Mosca Gigante foi derrotada! Inimigos abatidos: ${this.state.kills}`,
-            true
-          );
-          return;
+          continue;
         }
         enemies.splice(i, 1);
         continue;
@@ -466,6 +553,97 @@ export class GameEngine {
         const wave = Math.sin(e.animTime * 7) * 70;
         e.vx = nx * e.speed + perpX * wave;
         e.vy = ny * e.speed + perpY * wave;
+      } else if (e.kind === 'spider') {
+        e.anim = 'move';
+        if (e.state === 'dash') {
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.2 + Math.random() * 0.6;
+          }
+        } else {
+          const perpX = -ny;
+          const perpY = nx;
+          const zigzag = Math.sin(e.animTime * 9) * 85;
+          e.vx = nx * e.speed + perpX * zigzag;
+          e.vy = ny * e.speed + perpY * zigzag;
+          if (e.actionTimer <= 0 && dist < 240) {
+            e.state = 'dash';
+            e.dashVx = nx * 320;
+            e.dashVy = ny * 320;
+            e.actionTimer = 0.28;
+          }
+        }
+      } else if (e.kind === 'cultist') {
+        e.anim = 'move';
+        const factor = dist > 230 ? 1 : dist < 150 ? -0.75 : 0.1;
+        e.vx = nx * e.speed * factor;
+        e.vy = ny * e.speed * factor;
+        if (e.actionTimer <= 0) {
+          e.actionTimer = 2.0;
+          e.anim = 'attack';
+          const baseAng = Math.atan2(dy, dx);
+          for (let k = -1; k <= 1; k++) {
+            const a = baseAng + k * 0.26;
+            projectiles.push(
+              createProjectile({
+                x: e.x,
+                y: e.y,
+                vx: Math.cos(a) * 265,
+                vy: Math.sin(a) * 265,
+                radius: 8,
+                damage: e.damage,
+                fromPlayer: false,
+                kind: 'curse_orb',
+                life: 1.9
+              })
+            );
+          }
+        }
+      } else if (e.kind === 'warden') {
+        e.anim = 'move';
+        if (e.state === 'dash') {
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.8;
+          }
+        } else {
+          e.vx = nx * e.speed;
+          e.vy = ny * e.speed;
+          if (e.actionTimer <= 0 && dist < 260) {
+            e.state = 'dash';
+            e.dashVx = nx * 310;
+            e.dashVy = ny * 310;
+            e.actionTimer = 0.45;
+          }
+        }
+      } else if (e.kind === 'gargoyle') {
+        e.anim = 'move';
+        const perpX = -ny;
+        const perpY = nx;
+        const sway = Math.sin(e.animTime * 4) * 55;
+        e.vx = nx * e.speed + perpX * sway;
+        e.vy = ny * e.speed + perpY * sway;
+        if (e.actionTimer <= 0) {
+          e.actionTimer = 1.9;
+          e.anim = 'attack';
+          projectiles.push(
+            createProjectile({
+              x: e.x,
+              y: e.y,
+              vx: nx * 310,
+              vy: ny * 310,
+              radius: 9,
+              damage: e.damage,
+              fromPlayer: false,
+              kind: 'stone_shard',
+              life: 1.7
+            })
+          );
+        }
       } else if (e.kind === 'boss_fly') {
         if (e.state === 'chase') {
           e.anim = 'fly';
@@ -516,6 +694,87 @@ export class GameEngine {
             e.actionTimer = 1.5;
           }
         }
+      } else if (e.kind === 'boss_caterpillar') {
+        if (!e.summoned && e.hp <= e.maxHp * 0.5) {
+          e.summoned = true;
+          enemies.push(createEnemy('spider', e.x - 45, e.y + 20, this.state.floor));
+          enemies.push(createEnemy('rat', e.x + 45, e.y + 20, this.state.floor));
+          this._spawnParticles(e.x, e.y, '#74c655', 16);
+        }
+        if (e.state === 'chase') {
+          e.anim = 'move';
+          const perpX = -ny;
+          const perpY = nx;
+          const slither = Math.sin(e.animTime * 6) * 65;
+          e.vx = nx * e.speed + perpX * slither;
+          e.vy = ny * e.speed + perpY * slither;
+          if (e.actionTimer <= 0) {
+            const roll = Math.random();
+            if (roll < 0.45) {
+              e.state = 'spit';
+              e.anim = 'attack';
+              e.actionTimer = 0.5;
+              const baseAng = Math.atan2(dy, dx);
+              for (let k = -2; k <= 2; k++) {
+                const a = baseAng + k * 0.24;
+                projectiles.push(
+                  createProjectile({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(a) * 285,
+                    vy: Math.sin(a) * 285,
+                    radius: 10,
+                    damage: e.damage,
+                    fromPlayer: false,
+                    kind: 'boss_spit',
+                    life: 2.1
+                  })
+                );
+              }
+            } else if (roll < 0.72) {
+              e.state = 'spit';
+              e.anim = 'attack';
+              e.actionTimer = 0.55;
+              const ringCount = 8;
+              for (let k = 0; k < ringCount; k++) {
+                const a = (Math.PI * 2 * k) / ringCount + e.animTime;
+                projectiles.push(
+                  createProjectile({
+                    x: e.x,
+                    y: e.y,
+                    vx: Math.cos(a) * 235,
+                    vy: Math.sin(a) * 235,
+                    radius: 9,
+                    damage: e.damage,
+                    fromPlayer: false,
+                    kind: 'mold_spit',
+                    life: 2.1
+                  })
+                );
+              }
+            } else {
+              e.state = 'dash';
+              e.anim = 'dash';
+              e.dashVx = nx * 365;
+              e.dashVy = ny * 365;
+              e.actionTimer = 0.65;
+            }
+          }
+        } else if (e.state === 'spit') {
+          e.vx *= 0.85;
+          e.vy *= 0.85;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.35;
+          }
+        } else if (e.state === 'dash') {
+          e.vx = e.dashVx;
+          e.vy = e.dashVy;
+          if (e.actionTimer <= 0) {
+            e.state = 'chase';
+            e.actionTimer = 1.25;
+          }
+        }
       }
 
       e.x += (e.vx + e.kbX) * dt;
@@ -528,7 +787,7 @@ export class GameEngine {
       resolveObstacles(e, room.obstacles);
 
       if (Math.hypot(e.x - player.x, e.y - player.y) < e.radius + player.radius - 4) {
-        this._damagePlayer(1);
+        this._damagePlayer(e.damage || 1);
       }
     }
 
@@ -606,7 +865,7 @@ export class GameEngine {
   }
 
   _syncHud() {
-    this.ui.updateHud(this.state.player, this.state.room);
+    this.ui.updateHud(this.state.player, this.state.room, this.state.floor);
     this._syncBossBar();
   }
 }

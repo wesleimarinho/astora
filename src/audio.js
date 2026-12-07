@@ -38,5 +38,9 @@ export const sfx = {
     setTimeout(() => tone(660, 880, 0.18, 'triangle', 0.1), 100);
   },
   door: () => tone(110, 75, 0.16, 'square', 0.08),
-  bossRoar: () => tone(95, 50, 0.35, 'sawtooth', 0.13)
+  bossRoar: () => tone(95, 50, 0.35, 'sawtooth', 0.13),
+  descend: () => {
+    tone(320, 180, 0.16, 'triangle', 0.1);
+    setTimeout(() => tone(180, 85, 0.24, 'triangle', 0.1), 120);
+  }
 };

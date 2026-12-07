@@ -149,8 +149,197 @@ function drawDoor(ctx, dir, room, isOpen) {
   }
 }
 
+function drawCustomEnemy(ctx, e) {
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  if (e.facingLeft) ctx.scale(-1, 1);
+  if (e.hitFlash > 0) ctx.filter = 'brightness(2.2) contrast(1.2)';
+  ctx.strokeStyle = '#0b0908';
+  ctx.lineWidth = 3;
+
+  const t = e.animTime;
+  const bob = Math.sin(t * 7) * 2.5;
+
+  if (e.kind === 'spider') {
+    // 8 animated legs
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 3;
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const legAng = (i - 1.5) * 0.35 + Math.sin(t * 14 + i + side) * 0.16;
+        const lx = side * Math.cos(legAng) * (e.radius + 10);
+        const ly = Math.sin(legAng) * (e.radius + 8) + bob;
+        ctx.beginPath();
+        ctx.moveTo(side * 6, bob);
+        ctx.lineTo(lx * 0.7, ly - 6);
+        ctx.lineTo(lx, ly + 4);
+        ctx.stroke();
+      }
+    }
+    // Body
+    ctx.fillStyle = '#2d2233';
+    ctx.beginPath();
+    ctx.ellipse(0, bob, e.radius * 0.9, e.radius * 0.75, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Red eyes
+    ctx.fillStyle = '#ff3b3b';
+    for (const ex of [-6, 0, 6]) {
+      ctx.beginPath();
+      ctx.arc(ex + 3, bob - 3, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (e.kind === 'cultist') {
+    // Robe body
+    ctx.fillStyle = '#4a235a';
+    ctx.beginPath();
+    ctx.moveTo(0, -e.radius - 4 + bob);
+    ctx.lineTo(e.radius, e.radius + 2);
+    ctx.lineTo(-e.radius, e.radius + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Hood
+    ctx.fillStyle = '#2e1438';
+    ctx.beginPath();
+    ctx.arc(0, -6 + bob, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing eyes
+    ctx.fillStyle = '#e066ff';
+    ctx.beginPath();
+    ctx.arc(-4, -6 + bob, 2.4, 0, Math.PI * 2);
+    ctx.arc(5, -6 + bob, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (e.kind === 'warden') {
+    // Heavy armored torso
+    drawSketchyRect(ctx, -e.radius * 0.85, -e.radius * 0.7 + bob, e.radius * 1.7, e.radius * 1.5, '#59626e', '#0b0908', 3);
+    // Helmet & visor
+    drawSketchyRect(ctx, -13, -e.radius - 5 + bob, 26, 18, '#7d8896', '#0b0908', 3);
+    ctx.fillStyle = '#181416';
+    ctx.fillRect(-9, -e.radius + 1 + bob, 18, 5);
+    ctx.fillStyle = '#ff4d4d';
+    ctx.fillRect(-5, -e.radius + 2 + bob, 4, 3);
+    ctx.fillRect(3, -e.radius + 2 + bob, 4, 3);
+  } else if (e.kind === 'gargoyle') {
+    const wingFlap = Math.sin(t * 10) * 8;
+    // Wings
+    ctx.fillStyle = '#5a5f66';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 8, -2 + bob);
+      ctx.lineTo(side * (e.radius + 16), -14 + wingFlap);
+      ctx.lineTo(side * (e.radius + 8), 8 + wingFlap * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Stone body
+    ctx.fillStyle = '#737982';
+    ctx.beginPath();
+    ctx.arc(0, bob, e.radius * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Horns
+    ctx.fillStyle = '#3f4348';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 6, -e.radius * 0.6 + bob);
+      ctx.lineTo(side * 15, -e.radius - 8 + bob);
+      ctx.lineTo(side * 12, -e.radius * 0.3 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Orange eyes
+    ctx.fillStyle = '#ff922b';
+    ctx.beginPath();
+    ctx.arc(-5, -3 + bob, 3, 0, Math.PI * 2);
+    ctx.arc(6, -3 + bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (e.kind === 'boss_caterpillar') {
+    // Multi-segmented undulating caterpillar body (tail to head)
+    const segCount = 5;
+    for (let s = segCount; s >= 1; s--) {
+      const sx = -s * 22;
+      const sy = Math.sin(t * 7 - s * 0.9) * 7;
+      const sr = e.radius * (0.82 - s * 0.08);
+      // Little legs under each segment
+      ctx.strokeStyle = '#0b0908';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - 6, sy + sr * 0.6);
+      ctx.lineTo(sx - 10, sy + sr + 8);
+      ctx.moveTo(sx + 6, sy + sr * 0.6);
+      ctx.lineTo(sx + 10, sy + sr + 8);
+      ctx.stroke();
+
+      // Segment body
+      ctx.fillStyle = s % 2 === 0 ? '#558b2f' : '#7cb342';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Dorsal stripe/spot
+      ctx.fillStyle = '#d4e157';
+      ctx.beginPath();
+      ctx.arc(sx, sy - sr * 0.35, sr * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Head
+    const headBob = Math.sin(t * 7) * 4;
+    ctx.fillStyle = '#33691e';
+    ctx.beginPath();
+    ctx.arc(0, headBob, e.radius * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Antennae / horns
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, -e.radius * 0.75 + headBob);
+    ctx.lineTo(-14, -e.radius - 12 + headBob);
+    ctx.moveTo(10, -e.radius * 0.75 + headBob);
+    ctx.lineTo(18, -e.radius - 12 + headBob);
+    ctx.stroke();
+
+    // Mandibles
+    ctx.fillStyle = '#e6dcc8';
+    ctx.beginPath();
+    ctx.moveTo(18, 8 + headBob);
+    ctx.lineTo(36, 16 + headBob);
+    ctx.lineTo(14, 20 + headBob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.fillStyle = '#ffeb3b';
+    ctx.beginPath();
+    ctx.arc(10, -10 + headBob, 6, 0, Math.PI * 2);
+    ctx.arc(24, -6 + headBob, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0b0908';
+    ctx.beginPath();
+    ctx.arc(12, -10 + headBob, 2.5, 0, Math.PI * 2);
+    ctx.arc(26, -6 + headBob, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#9c3a3a';
+    ctx.beginPath();
+    ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 export function renderGame(ctx, state, sprites) {
-  const { room, player, enemies, projectiles, lavaPools, particles, floatTexts, shake } = state;
+  const { room, player, enemies, projectiles, lavaPools, particles, floatTexts, shake, floor } = state;
 
   ctx.save();
   if (shake > 0) {
@@ -242,6 +431,60 @@ export function renderGame(ctx, state, sprites) {
     }
   }
 
+  // Trapdoor (hole in the floor after defeating boss)
+  if (room.trapdoor) {
+    const td = room.trapdoor;
+    const pulse = 0.85 + Math.sin(performance.now() * 0.005) * 0.15;
+    ctx.save();
+    // Outer stone rim
+    ctx.fillStyle = '#4e4640';
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(td.x, td.y, td.radius + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner abyssal pit
+    ctx.fillStyle = '#080608';
+    ctx.beginPath();
+    ctx.arc(td.x, td.y, td.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Depth ring & glowing rim
+    ctx.strokeStyle = `rgba(165, 105, 225, ${0.45 * pulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(td.x, td.y, td.radius - 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Ladder rungs inside hole
+    ctx.strokeStyle = '#6c533c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(td.x - 9, td.y - 16);
+    ctx.lineTo(td.x - 9, td.y + 18);
+    ctx.moveTo(td.x + 9, td.y - 16);
+    ctx.lineTo(td.x + 9, td.y + 18);
+    for (let ry = -10; ry <= 12; ry += 7) {
+      ctx.moveTo(td.x - 9, td.y + ry);
+      ctx.lineTo(td.x + 9, td.y + ry);
+    }
+    ctx.stroke();
+
+    // Label
+    ctx.font = 'bold 14px "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#0b0908';
+    ctx.lineWidth = 3;
+    const label = `Descer (Fase ${(floor || 1) + 1})`;
+    ctx.strokeText(label, td.x, td.y - td.radius - 14);
+    ctx.fillStyle = '#e5b8ff';
+    ctx.fillText(label, td.x, td.y - td.radius - 14);
+    ctx.restore();
+  }
+
   // Pickups
   for (const p of room.pickups) {
     const bob = Math.sin(performance.now() * 0.005) * 4;
@@ -255,11 +498,21 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#ffd56b';
       ctx.fillText('Estilingue', 0, -24);
+    } else if (p.kind === 'boleadeira') {
+      ctx.fillText('🪢', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#8ce99a';
+      ctx.fillText('Boleadeira', 0, -24);
     } else if (p.kind === 'lava_bucket') {
       ctx.fillText('🪣', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#ff8c42';
       ctx.fillText('Balde de Lava', 0, -24);
+    } else if (p.kind === 'max_heart') {
+      ctx.fillText('💖', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#ff99c8';
+      ctx.fillText('+1 Vida Máxima', 0, -24);
     } else {
       ctx.fillText('❤️', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
@@ -291,13 +544,7 @@ export function renderGame(ctx, state, sprites) {
     );
 
     if (!drew) {
-      ctx.fillStyle = e.hitFlash > 0 ? '#fff' : '#9c3a3a';
-      ctx.strokeStyle = '#0b0908';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawCustomEnemy(ctx, e);
     }
 
     if (!e.isBoss && e.hp < e.maxHp) {
@@ -373,6 +620,26 @@ export function renderGame(ctx, state, sprites) {
       ctx.fillStyle = '#efe6d5';
       ctx.fillRect(-8, -3, 16, 6);
       ctx.strokeRect(-8, -3, 16, 6);
+    } else if (pr.kind === 'curse_orb') {
+      ctx.fillStyle = '#b948e8';
+      ctx.beginPath();
+      ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd6ff';
+      ctx.beginPath();
+      ctx.arc(-2, -2, pr.radius * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pr.kind === 'stone_shard') {
+      ctx.fillStyle = '#9aa0a6';
+      ctx.beginPath();
+      ctx.moveTo(pr.radius + 2, 0);
+      ctx.lineTo(-pr.radius, -pr.radius * 0.75);
+      ctx.lineTo(-pr.radius * 0.5, 0);
+      ctx.lineTo(-pr.radius, pr.radius * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else {
       ctx.fillStyle = pr.kind === 'boss_spit' ? '#b8e93c' : '#74c655';
       ctx.beginPath();
