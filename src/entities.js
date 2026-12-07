@@ -15,6 +15,7 @@ export function createPlayer(x, y) {
     hasSlingshot: false,
     hasBoleadeira: false,
     hasLavaBucket: false,
+    keys: 0,
     attackCd: 0,
     attackAnimTimer: 0,
     attackAnimKind: null, // 'punch' | 'slingshot'

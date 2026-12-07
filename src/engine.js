@@ -1,4 +1,4 @@
-import { generateDungeon, ROOM_W, ROOM_H, WALL_T, DOOR_W } from './dungeon.js';
+import { generateDungeon, ROOM_W, ROOM_H, WALL_T, DOOR_W, TILE_SIZE } from './dungeon.js';
 import { createPlayer, createEnemy, createProjectile, createLavaPool } from './entities.js';
 import { renderGame, renderMinimap } from './renderer.js';
 import { sfx } from './audio.js';
@@ -47,6 +47,7 @@ export class GameEngine {
     this.lastTime = 0;
 
     this.state = null;
+    this._lockToastCooldown = 0;
     this._bindInputs();
   }
 
@@ -164,6 +165,31 @@ export class GameEngine {
     requestAnimationFrame(tick);
   }
 
+  _findSafeSpawnPos(room, enemy, player, placed, minDist) {
+    if (Math.hypot(enemy.x - player.x, enemy.y - player.y) >= minDist) {
+      return { x: enemy.x, y: enemy.y };
+    }
+    const pad = WALL_T + enemy.radius + 14;
+    const candidates = [];
+    for (let x = pad; x <= ROOM_W - pad; x += TILE_SIZE) {
+      for (let y = pad; y <= ROOM_H - pad; y += TILE_SIZE) {
+        const distPlayer = Math.hypot(x - player.x, y - player.y);
+        if (distPlayer < minDist) continue;
+        if (!enemy.flying && room.obstacles.some((ob) => circleRectCollide(x, y, enemy.radius + 4, ob))) {
+          continue;
+        }
+        const tooCloseToOther = placed.some((o) => Math.hypot(x - o.x, y - o.y) < enemy.radius + o.radius + 12);
+        candidates.push({ x, y, distPlayer, tooCloseToOther });
+      }
+    }
+    const clean = candidates.filter((c) => !c.tooCloseToOther);
+    const pool = clean.length > 0 ? clean : candidates;
+    if (pool.length === 0) return { x: enemy.x, y: enemy.y };
+    pool.sort((a, b) => b.distPlayer - a.distPlayer);
+    const top = pool.slice(0, Math.min(6, pool.length));
+    return top[Math.floor(Math.random() * top.length)];
+  }
+
   _enterRoom(dir) {
     const { dungeon, player } = this.state;
     const cur = this.state.room;
@@ -171,7 +197,23 @@ export class GameEngine {
     const [dx, dy] = offsets[dir];
     const nextKey = `${cur.x + dx},${cur.y + dy}`;
     const nextRoom = dungeon.rooms.get(nextKey);
-    if (!nextRoom) return;
+    if (!nextRoom) return false;
+
+    if (nextRoom.locked) {
+      if (player.keys > 0) {
+        player.keys -= 1;
+        nextRoom.locked = false;
+        sfx.door();
+        this.ui.showToast('Sala Secreta destrancada! (-1 Chave)');
+        this._addFloatText(player.x, player.y - player.radius - 8, '-1 Chave', '#ffd56b');
+      } else {
+        if (this._lockToastCooldown <= 0) {
+          this.ui.showToast('Sala Secreta trancada! Encontre uma chave.');
+          this._lockToastCooldown = 1.6;
+        }
+        return false;
+      }
+    }
 
     dungeon.currentKey = nextKey;
     nextRoom.visited = true;
@@ -187,9 +229,16 @@ export class GameEngine {
     else { player.x = WALL_T + 34; player.y = ROOM_H / 2; }
 
     if (!nextRoom.cleared && nextRoom.spawns.length > 0) {
-      this.state.enemies = nextRoom.spawns.map((s) =>
-        createEnemy(s.kind, s.x, s.y, this.state.floor)
-      );
+      const minSpawnDist = TILE_SIZE * 2 + player.radius + 24;
+      const placed = [];
+      for (const s of nextRoom.spawns) {
+        const enemy = createEnemy(s.kind, s.x, s.y, this.state.floor);
+        const safe = this._findSafeSpawnPos(nextRoom, enemy, player, placed, minSpawnDist);
+        enemy.x = safe.x;
+        enemy.y = safe.y;
+        placed.push(enemy);
+      }
+      this.state.enemies = placed;
       if (nextRoom.type === 'boss') {
         sfx.bossRoar();
       }
@@ -197,6 +246,7 @@ export class GameEngine {
 
     this._syncHud();
     renderMinimap(this.minimapCanvas, dungeon);
+    return true;
   }
 
   _spawnParticles(x, y, color, count = 6) {
@@ -253,6 +303,7 @@ export class GameEngine {
   update(dt) {
     const { player, room, enemies, projectiles, lavaPools, particles, floatTexts } = this.state;
     this.state.shake = Math.max(0, this.state.shake - dt * 28);
+    this._lockToastCooldown = Math.max(0, this._lockToastCooldown - dt);
 
     // 1. Player movement
     let mx = 0;
@@ -293,20 +344,16 @@ export class GameEngine {
       const halfDoor = DOOR_W / 2 + 4;
       const triggerDist = WALL_T + player.radius + 3;
       if (room.doors.N && my < 0 && player.y <= triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
-        this._enterRoom('N');
-        return;
+        if (this._enterRoom('N')) return;
       }
       if (room.doors.S && my > 0 && player.y >= ROOM_H - triggerDist && Math.abs(player.x - ROOM_W / 2) < halfDoor) {
-        this._enterRoom('S');
-        return;
+        if (this._enterRoom('S')) return;
       }
       if (room.doors.W && mx < 0 && player.x <= triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
-        this._enterRoom('W');
-        return;
+        if (this._enterRoom('W')) return;
       }
       if (room.doors.E && mx > 0 && player.x >= ROOM_W - triggerDist && Math.abs(player.y - ROOM_H / 2) < halfDoor) {
-        this._enterRoom('E');
-        return;
+        if (this._enterRoom('E')) return;
       }
     }
 
@@ -438,6 +485,10 @@ export class GameEngine {
         } else if (pk.kind === 'heart') {
           player.hp = Math.min(player.maxHp, player.hp + 2);
           this.ui.showToast('+2 Corações!');
+        } else if (pk.kind === 'key') {
+          player.keys += 1;
+          this.ui.showToast('Você achou uma CHAVE! Use em uma porta dourada!');
+          this._addFloatText(player.x, player.y - player.radius - 8, '+1 Chave', '#ffd56b');
         }
         room.pickups.splice(i, 1);
         this._syncHud();

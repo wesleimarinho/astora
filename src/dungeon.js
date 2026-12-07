@@ -2,6 +2,7 @@ export const ROOM_W = 960;
 export const ROOM_H = 600;
 export const WALL_T = 64;
 export const DOOR_W = 84;
+export const TILE_SIZE = 64;
 
 export const ENEMY_ROOM_TYPES = [
   { key: 'cellblock', title: 'Cela dos Ratos', enemy: 'rat', floorTint: '#312b27' },
@@ -213,6 +214,7 @@ export function generateDungeon(floor = 1) {
     tr.title = 'Sala Secreta';
     tr.floorTint = '#363022';
     tr.cleared = true;
+    tr.locked = true;
     tr.obstacles = [];
     tr.pickups = [{ kind: luckyItems[idx] || 'heart', x: ROOM_W / 2, y: ROOM_H / 2 }];
   });
@@ -252,6 +254,50 @@ export function generateDungeon(floor = 1) {
       return { kind, x: p.x, y: p.y };
     });
   });
+
+  // Place 1 key per locked secret room in reachable non-locked rooms
+  const reachable = [];
+  const seen = new Set([keyOf(3, 3)]);
+  const bfs = [rooms.get(keyOf(3, 3))];
+  while (bfs.length > 0) {
+    const cur = bfs.shift();
+    if (cur.type === 'combat') reachable.push(cur);
+    for (const d of DIRS) {
+      if (!cur.doors[d.name]) continue;
+      const nk = keyOf(cur.x + d.dx, cur.y + d.dy);
+      if (seen.has(nk)) continue;
+      const nb = rooms.get(nk);
+      if (!nb || nb.locked) continue;
+      seen.add(nk);
+      bfs.push(nb);
+    }
+  }
+
+  const keyHolders = shuffle(reachable);
+  const keyCandidates = [
+    { x: ROOM_W / 2, y: ROOM_H / 2 },
+    { x: ROOM_W / 2, y: ROOM_H / 2 - 90 },
+    { x: ROOM_W / 2, y: ROOM_H / 2 + 90 },
+    { x: ROOM_W / 2 - 120, y: ROOM_H / 2 },
+    { x: ROOM_W / 2 + 120, y: ROOM_H / 2 }
+  ];
+  const findClearSpot = (room) =>
+    keyCandidates.find(
+      (pt) =>
+        !room.obstacles.some(
+          (ob) =>
+            pt.x + 20 > ob.x &&
+            pt.x - 20 < ob.x + ob.w &&
+            pt.y + 20 > ob.y &&
+            pt.y - 20 < ob.y + ob.h
+        )
+    ) || { x: ROOM_W / 2, y: ROOM_H / 2 };
+
+  for (let i = 0; i < treasureRooms.length; i++) {
+    const targetRoom = keyHolders[i] || rooms.get(keyOf(3, 3));
+    const spot = findClearSpot(targetRoom);
+    targetRoom.pickups.push({ kind: 'key', x: spot.x, y: spot.y });
+  }
 
   return {
     floor,

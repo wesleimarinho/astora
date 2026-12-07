@@ -6,6 +6,7 @@ const minimap = document.getElementById('minimap');
 const hudEl = document.getElementById('hud');
 const heartsEl = document.getElementById('hearts');
 const weaponBadge = document.getElementById('weapon-badge');
+const keyBadge = document.getElementById('key-badge');
 const lavaBadge = document.getElementById('lava-badge');
 const roomTitle = document.getElementById('room-title');
 const bossBarWrap = document.getElementById('boss-bar-wrap');
@@ -52,6 +53,7 @@ const ui = {
         : player.weapon === 'slingshot'
           ? '🪃 Estilingue (Q)'
           : '✊ Soco';
+    keyBadge.textContent = `🔑 ${player.keys || 0}`;
     lavaBadge.classList.toggle('hidden', !player.hasLavaBucket);
     roomTitle.textContent = `Fase ${floor} • ${room.title}`;
   },

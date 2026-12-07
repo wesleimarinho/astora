@@ -125,12 +125,13 @@ function drawDoor(ctx, dir, room, isOpen) {
 
   drawSketchyRect(ctx, x - 4, y - 4, w + 8, h + 8, frameColor, '#0b0908', 3);
 
-  if (isOpen) {
+  const isLocked = Boolean(nb?.locked);
+  if (isOpen && !isLocked) {
     drawSketchyRect(ctx, x + 4, y + 4, w - 8, h - 8, '#120f0d', '#0b0908', 2);
   } else {
-    drawSketchyRect(ctx, x + 4, y + 4, w - 8, h - 8, '#26211e', '#0b0908', 2);
+    drawSketchyRect(ctx, x + 4, y + 4, w - 8, h - 8, isLocked ? '#3b2e18' : '#26211e', '#0b0908', 2);
     // Prison iron bars
-    ctx.strokeStyle = '#7b746f';
+    ctx.strokeStyle = isLocked ? '#c79b35' : '#7b746f';
     ctx.lineWidth = 4;
     const bars = 4;
     for (let i = 1; i < bars; i++) {
@@ -145,6 +146,14 @@ function drawDoor(ctx, dir, room, isOpen) {
         ctx.lineTo(x + w - 4, by);
       }
       ctx.stroke();
+    }
+    if (isLocked) {
+      ctx.save();
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🔒', x + w / 2, y + h / 2);
+      ctx.restore();
     }
   }
 }
@@ -513,6 +522,11 @@ export function renderGame(ctx, state, sprites) {
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
       ctx.fillStyle = '#ff99c8';
       ctx.fillText('+1 Vida Máxima', 0, -24);
+    } else if (p.kind === 'key') {
+      ctx.fillText('🔑', 0, 8);
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillStyle = '#ffd56b';
+      ctx.fillText('Chave', 0, -24);
     } else {
       ctx.fillText('❤️', 0, 8);
       ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
