@@ -192,10 +192,14 @@ export class GameEngine {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
-      e.preventDefault();
-      this.mouse.down = false;
+      if (e.button === 0) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.mouse.x = ((e.clientX - rect.left) / rect.width) * ROOM_W;
+        this.mouse.y = ((e.clientY - rect.top) / rect.height) * ROOM_H;
+        this.mouse.down = true;
+      }
     });
-    this.canvas.addEventListener('contextmenu', (e) => {
+    window.addEventListener('contextmenu', (e) => {
       e.preventDefault();
     });
     window.addEventListener('pointerup', (e) => {
