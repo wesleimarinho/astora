@@ -316,6 +316,13 @@ body {
   flex-wrap: wrap;
 }
 
+.menu-credits {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #cbbba8;
+  opacity: 0.9;
+}
+
 .btn-primary, .btn-secondary {
   font-family: inherit;
   font-size: 16px;
