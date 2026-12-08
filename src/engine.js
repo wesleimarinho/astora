@@ -192,12 +192,11 @@ export class GameEngine {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
-      if (e.button === 0) {
-        const rect = this.canvas.getBoundingClientRect();
-        this.mouse.x = ((e.clientX - rect.left) / rect.width) * ROOM_W;
-        this.mouse.y = ((e.clientY - rect.top) / rect.height) * ROOM_H;
-        this.mouse.down = true;
-      }
+      e.preventDefault();
+      this.mouse.down = false;
+    });
+    this.canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
     });
     window.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'touch') return;
@@ -452,11 +451,19 @@ export class GameEngine {
 
   _repositionSummons() {
     if (!this.state?.summons) return;
+    const seen = new Map();
     for (const s of this.state.summons) {
       const owner = this.state.players.find((p) => p.id === s.ownerId && !p.dead) || this.state.players[0];
       if (!owner) continue;
-      const offsetX = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? -20 : -18;
-      const offsetY = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? 18 : -24;
+      const key = `${s.ownerId}:${s.kind}`;
+      const idx = seen.get(key) || 0;
+      seen.set(key, idx + 1);
+      const baseX = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? -20 : -18;
+      const baseY = s.kind === 'albino_caterpillar' ? 18 : s.kind === 'golden_tamarin' ? 18 : -24;
+      const spreadAngle = idx * 2.1;
+      const spreadDist = idx === 0 ? 0 : 18 + Math.floor((idx - 1) / 3) * 12;
+      const offsetX = baseX + Math.cos(spreadAngle) * spreadDist;
+      const offsetY = baseY + Math.sin(spreadAngle) * spreadDist;
       s.x = clamp(owner.x + offsetX, WALL_T + s.radius, ROOM_W - WALL_T - s.radius);
       s.y = clamp(owner.y + offsetY, WALL_T + s.radius, ROOM_H - WALL_T - s.radius);
       s.vx = 0;
@@ -469,11 +476,16 @@ export class GameEngine {
     const summons = this.state.summons;
     if (!summons || summons.length === 0) return;
     const { players, enemies, poisonPools, projectiles } = this.state;
+    const seen = new Map();
 
     for (const s of summons) {
       s.animTime += dt;
       s.attackCd = Math.max(0, s.attackCd - dt);
       s.biteTimer = Math.max(0, s.biteTimer - dt);
+
+      const key = `${s.ownerId}:${s.kind}`;
+      const sameKindIdx = seen.get(key) || 0;
+      seen.set(key, sameKindIdx + 1);
 
       const owner = players.find((p) => p.id === s.ownerId && !p.dead) || players.find((p) => !p.dead) || players[0];
 
@@ -481,8 +493,12 @@ export class GameEngine {
         if (owner) {
           const prevX = s.x;
           const prevY = s.y;
-          const dx = owner.x - s.x;
-          const dy = owner.y - s.y;
+          const formAngle = sameKindIdx * 2.1;
+          const formDist = sameKindIdx === 0 ? 0 : 22 + Math.floor((sameKindIdx - 1) / 3) * 14;
+          const targetX = owner.x + Math.cos(formAngle) * formDist;
+          const targetY = owner.y + Math.sin(formAngle) * formDist;
+          const dx = targetX - s.x;
+          const dy = targetY - s.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 28) {
             const followSpd = Math.min(s.speed, (dist - 18) * 5.2);
@@ -556,8 +572,9 @@ export class GameEngine {
             this._spawnParticles(s.x, s.y, '#d99b26', 3);
           }
         } else if (owner) {
-          const hopX = owner.x - 24 + Math.cos(s.animTime * 2.4) * 14;
-          const hopY = owner.y + 16 + Math.sin(s.animTime * 3.2) * 8;
+          const phase = s.animTime * 2.4 + sameKindIdx * 1.9;
+          const hopX = owner.x - 24 + Math.cos(phase) * (14 + sameKindIdx * 6);
+          const hopY = owner.y + 16 + Math.sin(s.animTime * 3.2 + sameKindIdx * 1.7) * (8 + sameKindIdx * 4);
           const dx = hopX - s.x;
           const dy = hopY - s.y;
           const dist = Math.hypot(dx, dy);
@@ -616,8 +633,9 @@ export class GameEngine {
         }
       } else if (owner) {
         // Follow owner smoothly with a gentle buzzing offset
-        const hoverX = owner.x + Math.cos(s.animTime * 2.6) * 24;
-        const hoverY = owner.y - 26 + Math.sin(s.animTime * 3.4) * 10;
+        const phase = s.animTime * 2.6 + sameKindIdx * 1.9;
+        const hoverX = owner.x + Math.cos(phase) * (24 + sameKindIdx * 6);
+        const hoverY = owner.y - 26 + Math.sin(s.animTime * 3.4 + sameKindIdx * 1.7) * (10 + sameKindIdx * 4);
         const dx = hoverX - s.x;
         const dy = hoverY - s.y;
         const dist = Math.hypot(dx, dy);
@@ -1020,9 +1038,12 @@ export class GameEngine {
       } else if (pk.kind === 'baby_fly') {
         for (const p of players) {
           p.hasBabyFly = true;
-          if (!this.state.summons.some((s) => s.kind === 'baby_fly' && s.ownerId === p.id)) {
-            this.state.summons.push(createSummon('baby_fly', p.x, p.y - 24, p.id));
-          }
+          const count = this.state.summons.filter((s) => s.kind === 'baby_fly' && s.ownerId === p.id).length;
+          const angle = count * 2.1;
+          const offset = count === 0 ? 0 : 18;
+          this.state.summons.push(
+            createSummon('baby_fly', p.x + Math.cos(angle) * offset, p.y - 24 + Math.sin(angle) * offset, p.id)
+          );
         }
         this.ui.showToast(
           players.length > 1
@@ -1032,9 +1053,17 @@ export class GameEngine {
       } else if (pk.kind === 'albino_caterpillar') {
         for (const p of players) {
           p.hasAlbinoCaterpillar = true;
-          if (!this.state.summons.some((s) => s.kind === 'albino_caterpillar' && s.ownerId === p.id)) {
-            this.state.summons.push(createSummon('albino_caterpillar', p.x + 18, p.y + 18, p.id));
-          }
+          const count = this.state.summons.filter((s) => s.kind === 'albino_caterpillar' && s.ownerId === p.id).length;
+          const angle = count * 2.1;
+          const offset = count === 0 ? 0 : 18;
+          this.state.summons.push(
+            createSummon(
+              'albino_caterpillar',
+              p.x + 18 + Math.cos(angle) * offset,
+              p.y + 18 + Math.sin(angle) * offset,
+              p.id
+            )
+          );
         }
         this.ui.showToast(
           players.length > 1
@@ -1044,9 +1073,17 @@ export class GameEngine {
       } else if (pk.kind === 'golden_tamarin') {
         for (const p of players) {
           p.hasGoldenTamarin = true;
-          if (!this.state.summons.some((s) => s.kind === 'golden_tamarin' && s.ownerId === p.id)) {
-            this.state.summons.push(createSummon('golden_tamarin', p.x - 20, p.y + 18, p.id));
-          }
+          const count = this.state.summons.filter((s) => s.kind === 'golden_tamarin' && s.ownerId === p.id).length;
+          const angle = count * 2.1;
+          const offset = count === 0 ? 0 : 18;
+          this.state.summons.push(
+            createSummon(
+              'golden_tamarin',
+              p.x - 20 + Math.cos(angle) * offset,
+              p.y + 18 + Math.sin(angle) * offset,
+              p.id
+            )
+          );
         }
         this.ui.showToast(
           players.length > 1
@@ -1146,6 +1183,18 @@ export class GameEngine {
           room.cleared = true;
           this.state.roomsCleared++;
           sfx.door();
+          this._reviveFallenPlayers(2);
+          if (this.state.floor >= 3) {
+            this._syncHud();
+            this.ended = true;
+            const title = this.state.players.length > 1 ? 'VOCÊS ESCAPARAM DA PRISÃO!' : 'VOCÊ ESCAPOU DA PRISÃO!';
+            this.ui.showEnd(
+              title,
+              `Fase: ${this.state.floor} | Inimigos derrotados: ${this.state.kills} | Salas limpas: ${this.state.roomsCleared}`,
+              true
+            );
+            return;
+          }
           room.trapdoor = {
             x: ROOM_W / 2,
             y: ROOM_H / 2,
@@ -1153,7 +1202,6 @@ export class GameEngine {
             cooldown: 0.75
           };
           this._spawnParticles(ROOM_W / 2, ROOM_H / 2, '#9b59b6', 18);
-          this._reviveFallenPlayers(2);
           this.ui.showToast('Chefe derrotado! Entre no buraco no chão para descer!');
           this._syncHud();
           continue;

@@ -122,6 +122,30 @@ export const ENTITY_SPECS = {
     fps: 12,
     orthoHalfSize: 1.2,
     animations: ['idle', 'fly', ...DIR8_FLY, 'attack']
+  },
+  crazy_monkey: {
+    id: 'crazy_monkey',
+    label: 'Crazy Monkey',
+    frameSize: 80,
+    fps: 10,
+    orthoHalfSize: 1.45,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  albino_caterpillar: {
+    id: 'albino_caterpillar',
+    label: 'Albino Caterpillar Summon',
+    frameSize: 80,
+    fps: 10,
+    orthoHalfSize: 1.25,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
+  },
+  golden_tamarin: {
+    id: 'golden_tamarin',
+    label: 'Golden Tamarin Summon',
+    frameSize: 80,
+    fps: 10,
+    orthoHalfSize: 1.3,
+    animations: ['idle', 'move', ...DIR8_MOVE, 'attack']
   }
 };
 
@@ -1558,6 +1582,229 @@ function buildBabyFlyRig() {
   return rig;
 }
 
+// 14. CRAZY MONKEY
+function buildCrazyMonkeyRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.55, 0);
+
+  // Brown furry torso
+  addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.42, 9, 8), 0x7c4d2b, 0.05, 0.02, {
+    seed: 1401,
+    scale: [0.95, 1.15, 0.85]
+  });
+  // Tan belly
+  addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.28, 8, 7), 0xd9a773, 0.02, 0.01, {
+    seed: 1402,
+    position: [0, -0.04, 0.2],
+    scale: [0.9, 1.05, 0.6]
+  });
+
+  // Head
+  const headPivot = makePivot(bodyRoot, 0, 0.52, 0.04);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.38, 9, 8), 0x7c4d2b, 0.05, 0.02, {
+    seed: 1403
+  });
+  // Tan face mask
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.29, 8, 7), 0xe0ac69, 0.02, 0.01, {
+    seed: 1404,
+    position: [0, -0.04, 0.16],
+    scale: [1.0, 0.85, 0.7]
+  });
+  // Ears
+  for (const side of [-1, 1]) {
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.14, 7, 6), 0xe0ac69, 0.03, 0.01, {
+      seed: 1405 + side,
+      position: [side * 0.4, 0.04, 0],
+      scale: [0.85, 1.0, 0.5]
+    });
+  }
+  // Wild mismatched eyes
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.11, 7, 6), 0xffffff, 0.02, 0.005, {
+    seed: 1407,
+    position: [-0.12, 0.06, 0.34]
+  });
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.085, 7, 6), 0xffffff, 0.02, 0.005, {
+    seed: 1408,
+    position: [0.12, 0.06, 0.34]
+  });
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.045, 5, 5), 0x14100e, 0.01, 0.003, {
+    seed: 1409,
+    position: [-0.11, 0.07, 0.43]
+  });
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.035, 5, 5), 0x14100e, 0.01, 0.003, {
+    seed: 1410,
+    position: [0.13, 0.05, 0.41]
+  });
+  // Screeching mouth
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.11, 7, 6), 0x4a0e17, 0.02, 0.006, {
+    seed: 1411,
+    position: [0, -0.14, 0.33],
+    scale: [1.1, 0.75, 0.55]
+  });
+
+  // Flailing arms
+  const armL = makePivot(bodyRoot, -0.38, 0.22, 0);
+  addSketchyMesh(armL, new THREE.CylinderGeometry(0.08, 0.065, 0.55, 6), 0x7c4d2b, 0.035, 0.01, {
+    seed: 1412,
+    position: [-0.12, -0.18, 0.06],
+    rotation: [0, 0, -0.4]
+  });
+  const armR = makePivot(bodyRoot, 0.38, 0.22, 0);
+  addSketchyMesh(armR, new THREE.CylinderGeometry(0.08, 0.065, 0.55, 6), 0x7c4d2b, 0.035, 0.01, {
+    seed: 1413,
+    position: [0.12, -0.18, 0.06],
+    rotation: [0, 0, 0.4]
+  });
+
+  // Legs
+  const legL = makePivot(bodyRoot, -0.18, -0.36, 0);
+  addSketchyMesh(legL, new THREE.CylinderGeometry(0.085, 0.07, 0.35, 6), 0x7c4d2b, 0.03, 0.01, {
+    seed: 1414,
+    position: [0, -0.14, 0]
+  });
+  const legR = makePivot(bodyRoot, 0.18, -0.36, 0);
+  addSketchyMesh(legR, new THREE.CylinderGeometry(0.085, 0.07, 0.35, 6), 0x7c4d2b, 0.03, 0.01, {
+    seed: 1415,
+    position: [0, -0.14, 0]
+  });
+
+  // Curled tail
+  const tailPivot = makePivot(bodyRoot, 0, -0.22, -0.32);
+  addSketchyMesh(tailPivot, new THREE.TorusGeometry(0.24, 0.05, 6, 10, Math.PI * 1.35), 0x7c4d2b, 0.03, 0.01, {
+    seed: 1416,
+    position: [0, 0.14, -0.18],
+    rotation: [0, Math.PI / 2, 0.3]
+  });
+
+  const rig = {
+    id: 'crazy_monkey',
+    root,
+    joints: { bodyRoot, headPivot, armL, armR, legL, legR, tailPivot }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// 15. ALBINO CATERPILLAR SUMMON
+function buildAlbinoCaterpillarRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.34, 0.35);
+
+  const headPivot = makePivot(bodyRoot, 0, 0.04, 0.18);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.28, 9, 8), 0xffffff, 0.04, 0.015, {
+    seed: 1501
+  });
+  // Pink/red albino eyes
+  for (const side of [-1, 1]) {
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.065, 6, 5), 0xff6b8b, 0.018, 0.004, {
+      seed: 1502 + side,
+      position: [side * 0.13, 0.06, 0.24]
+    });
+    // Pale pink antennae
+    addSketchyMesh(headPivot, new THREE.CylinderGeometry(0.018, 0.012, 0.24, 5), 0xffa8a8, 0.015, 0.005, {
+      seed: 1504 + side,
+      position: [side * 0.09, 0.28, 0.08],
+      rotation: [0.3, 0, -side * 0.3]
+    });
+  }
+
+  // 4 white/pale-pink trailing body segments + tail poison droplet
+  const segments = {};
+  const segRadii = [0.25, 0.23, 0.21, 0.18];
+  const segZ = [-0.26, -0.58, -0.88, -1.14];
+  for (let i = 0; i < 4; i++) {
+    const seg = makePivot(bodyRoot, 0, -0.01 * i, segZ[i]);
+    const r = segRadii[i];
+    addSketchyMesh(seg, new THREE.SphereGeometry(r, 8, 7), i % 2 === 0 ? 0xf8f9fa : 0xfff5f5, 0.035, 0.012, {
+      seed: 1510 + i * 3
+    });
+    for (const side of [-1, 1]) {
+      addSketchyMesh(seg, new THREE.CylinderGeometry(0.025, 0.015, 0.14, 5), 0xffd8d8, 0.015, 0.004, {
+        seed: 1511 + i * 3 + side,
+        position: [side * (r * 0.65), -r * 0.72, 0],
+        rotation: [0, 0, side * 0.3]
+      });
+    }
+    segments[`seg${i}`] = seg;
+  }
+
+  // Tail poison droplet
+  const tailDroplet = makePivot(bodyRoot, 0, 0.02, -1.36);
+  addSketchyMesh(tailDroplet, new THREE.SphereGeometry(0.12, 7, 6), 0x69db7c, 0.025, 0.008, {
+    seed: 1530
+  });
+
+  const rig = {
+    id: 'albino_caterpillar',
+    root,
+    joints: { bodyRoot, headPivot, tailDroplet, ...segments }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
+// 16. GOLDEN TAMARIN SUMMON
+function buildGoldenTamarinRig() {
+  const root = new THREE.Group();
+  const bodyRoot = makePivot(root, 0, 0.48, 0);
+
+  // Golden body
+  addSketchyMesh(bodyRoot, new THREE.SphereGeometry(0.28, 9, 8), 0xfab005, 0.04, 0.015, {
+    seed: 1601,
+    scale: [0.9, 1.15, 0.85]
+  });
+
+  // Head + spiky golden-orange lion mane
+  const headPivot = makePivot(bodyRoot, 0, 0.4, 0.04);
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.36, 9, 8), 0xf76707, 0.045, 0.018, {
+    seed: 1602,
+    scale: [1.15, 1.15, 0.85]
+  });
+  // Dark brown tamarin face
+  addSketchyMesh(headPivot, new THREE.SphereGeometry(0.22, 8, 7), 0x5c3a21, 0.025, 0.008, {
+    seed: 1603,
+    position: [0, -0.02, 0.19],
+    scale: [0.95, 0.9, 0.7]
+  });
+  // Eyes
+  for (const side of [-1, 1]) {
+    addSketchyMesh(headPivot, new THREE.SphereGeometry(0.05, 6, 5), 0xffd43b, 0.012, 0.003, {
+      seed: 1604 + side,
+      position: [side * 0.08, 0.04, 0.34]
+    });
+  }
+
+  // Arms (right arm throws coconuts)
+  const armL = makePivot(bodyRoot, -0.25, 0.16, 0);
+  addSketchyMesh(armL, new THREE.CylinderGeometry(0.055, 0.045, 0.36, 6), 0xfab005, 0.025, 0.008, {
+    seed: 1606,
+    position: [-0.06, -0.12, 0.05],
+    rotation: [0, 0, -0.35]
+  });
+  const armR = makePivot(bodyRoot, 0.25, 0.16, 0);
+  addSketchyMesh(armR, new THREE.CylinderGeometry(0.055, 0.045, 0.36, 6), 0xfab005, 0.025, 0.008, {
+    seed: 1607,
+    position: [0.06, -0.12, 0.05],
+    rotation: [0, 0, 0.35]
+  });
+
+  // Golden curled tail
+  const tailPivot = makePivot(bodyRoot, 0, -0.16, -0.22);
+  addSketchyMesh(tailPivot, new THREE.TorusGeometry(0.18, 0.04, 6, 10, Math.PI * 1.3), 0xf59f00, 0.025, 0.008, {
+    seed: 1608,
+    position: [0, 0.1, -0.14],
+    rotation: [0, Math.PI / 2, 0.25]
+  });
+
+  const rig = {
+    id: 'golden_tamarin',
+    root,
+    joints: { bodyRoot, headPivot, armL, armR, tailPivot }
+  };
+  snapshotJointDefaults(rig);
+  return rig;
+}
+
 /**
  * Factory creating an articulated 3D rig for the given entity ID.
  */
@@ -1576,6 +1823,9 @@ export function createEntityRig(id) {
     case 'boss_caterpillar': return buildBossCaterpillarRig();
     case 'boss_poop': return buildBossPoopRig();
     case 'baby_fly': return buildBabyFlyRig();
+    case 'crazy_monkey': return buildCrazyMonkeyRig();
+    case 'albino_caterpillar': return buildAlbinoCaterpillarRig();
+    case 'golden_tamarin': return buildGoldenTamarinRig();
     default:
       throw new Error(`Unknown entity rig id: ${id}`);
   }
@@ -1941,6 +2191,56 @@ function applyBasePose(rig, animName, progress01) {
       const lunge = Math.sin(t * tau);
       j.bodyRoot.position.z += Math.max(0, lunge) * 0.25;
       j.bodyRoot.rotation.x = 0.22;
+    }
+    return;
+  }
+
+  if (rig.id === 'crazy_monkey') {
+    const hop = Math.abs(Math.sin(t * tau * 2)) * 0.18;
+    const armFlail = Math.sin(t * tau * 2) * 0.65;
+    j.bodyRoot.position.y += hop;
+    j.armL.rotation.z = -0.35 + armFlail;
+    j.armR.rotation.z = 0.35 - armFlail;
+    j.headPivot.rotation.z = wave * 0.18;
+    j.tailPivot.rotation.x = waveCos * 0.2;
+    if (animName === 'move') {
+      j.legL.rotation.x = wave * 0.5;
+      j.legR.rotation.x = -wave * 0.5;
+    } else if (animName === 'attack') {
+      const lunge = Math.max(0, Math.sin(t * tau));
+      j.bodyRoot.position.z += lunge * 0.22;
+      j.armL.rotation.x = -0.9;
+      j.armR.rotation.x = -0.9;
+    }
+    return;
+  }
+
+  if (rig.id === 'albino_caterpillar') {
+    const slitherAmp = animName === 'move' ? 0.16 : 0.08;
+    for (let i = 0; i < 4; i++) {
+      const seg = j[`seg${i}`];
+      const phase = t * tau - i * 0.85;
+      seg.position.x += Math.sin(phase) * slitherAmp;
+      seg.position.y += Math.abs(Math.cos(phase)) * 0.04;
+    }
+    j.tailDroplet.position.y += Math.sin(t * tau) * 0.05;
+    if (animName === 'attack') {
+      j.headPivot.position.y += Math.max(0, Math.sin(t * tau)) * 0.12;
+    }
+    return;
+  }
+
+  if (rig.id === 'golden_tamarin') {
+    const hop = Math.abs(Math.sin(t * tau)) * 0.12;
+    j.bodyRoot.position.y += hop;
+    j.tailPivot.rotation.x = wave * 0.18;
+    j.armL.rotation.x = wave * 0.3;
+    if (animName === 'attack') {
+      const throwSwing = Math.sin(t * tau);
+      j.armR.rotation.x = -1.2 + throwSwing * 0.8;
+      j.bodyRoot.rotation.x = 0.15;
+    } else {
+      j.armR.rotation.x = -wave * 0.3;
     }
   }
 }

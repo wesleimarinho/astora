@@ -180,6 +180,7 @@ function drawCustomEnemy(ctx, e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   if (e.facingLeft) ctx.scale(-1, 1);
+  if (e.kind === 'boss_poop') ctx.scale(2, 2);
   if (e.hitFlash > 0) ctx.filter = 'brightness(2.2) contrast(1.2)';
   ctx.strokeStyle = '#0b0908';
   ctx.lineWidth = 3;
@@ -827,7 +828,7 @@ export function renderGame(ctx, state, sprites) {
     ctx.ellipse(e.x, e.y + e.radius * 0.78, e.radius * 0.85, e.radius * 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const size = e.isBoss ? 128 : 74;
+    const size = e.isBoss ? 256 : 74;
     const isDirAnim = e.anim.startsWith('move_') || e.anim.startsWith('fly_');
     const drew = sprites.drawFrame(
       ctx,
