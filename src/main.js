@@ -67,10 +67,12 @@ function renderHearts(container, player) {
 
 function formatWeaponLabel(player, keyHint) {
   if (player.dead) return '💀 Caído';
-  if (player.weapon === 'laser') return `⚡ Laser (${keyHint})`;
-  if (player.weapon === 'boomerang') return `🪃 Bumerangue (${keyHint})`;
-  if (player.weapon === 'boleadeira') return `🪢 Boleadeira (${keyHint})`;
-  if (player.weapon === 'slingshot') return `🏹 Estilingue (${keyHint})`;
+  const count = player.weaponCounts?.[player.weapon] || 1;
+  const countTag = count > 1 ? ` (${count})` : '';
+  if (player.weapon === 'laser') return `⚡ Laser${countTag} (${keyHint})`;
+  if (player.weapon === 'boomerang') return `🪃 Bumerangue${countTag} (${keyHint})`;
+  if (player.weapon === 'boleadeira') return `🪢 Boleadeira${countTag} (${keyHint})`;
+  if (player.weapon === 'slingshot') return `🏹 Estilingue${countTag} (${keyHint})`;
   return '✊ Soco';
 }
 
@@ -117,8 +119,10 @@ const ui = {
     if (btnWeaponIcon && btnWeaponText) {
       const iconMap = { punch: '✊', slingshot: '🏹', boleadeira: '🪢', boomerang: '🪃', laser: '⚡' };
       const nameMap = { punch: 'Soco', slingshot: 'Estilingue', boleadeira: 'Boleadeira', boomerang: 'Bumerangue', laser: 'Laser' };
+      const count = p1.weaponCounts?.[p1.weapon] || 1;
+      const countTag = count > 1 ? ` (${count})` : '';
       btnWeaponIcon.textContent = iconMap[p1.weapon] || '✊';
-      btnWeaponText.textContent = nameMap[p1.weapon] || 'Soco';
+      btnWeaponText.textContent = `${nameMap[p1.weapon] || 'Soco'}${countTag}`;
       const unlockedCount =
         1 +
         (p1.hasSlingshot ? 1 : 0) +

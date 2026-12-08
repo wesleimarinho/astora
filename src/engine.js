@@ -784,6 +784,10 @@ export class GameEngine {
   _performPlayerAttack(p, ax, ay, enemies, projectiles) {
     p.aimX = ax;
     p.aimY = ay;
+    const weaponMult = (kind) => {
+      const count = p.weaponCounts?.[kind] || 1;
+      return 1 + Math.max(0, count - 1) * 0.5;
+    };
     if (p.weapon === 'boleadeira' && p.hasBoleadeira) {
       p.attackCd = 0.72;
       p.attackAnimTimer = 0.24;
@@ -799,7 +803,7 @@ export class GameEngine {
             vx: Math.cos(a) * 500,
             vy: Math.sin(a) * 500,
             radius: 7,
-            damage: 2,
+            damage: 2 * weaponMult('boleadeira'),
             fromPlayer: true,
             kind: 'pebble',
             life: 1.05
@@ -817,7 +821,7 @@ export class GameEngine {
         vx: ax * 540,
         vy: ay * 540,
         radius: 13,
-        damage: 2,
+        damage: 2 * weaponMult('boomerang'),
         fromPlayer: true,
         kind: 'boomerang',
         life: 3.2
@@ -836,9 +840,10 @@ export class GameEngine {
       const y1 = p.y + ay * 18;
       const end = rayToRoomBounds(x1, y1, ax, ay);
       this.state.lasers.push({ x1, y1, x2: end.x, y2: end.y, life: 0.16, maxLife: 0.16 });
+      const laserDmg = 1.5 * weaponMult('laser');
       for (const e of enemies) {
         if (e.hp > 0 && pointToSegmentDist(e.x, e.y, x1, y1, end.x, end.y) <= e.radius + 8) {
-          this._damageEnemy(e, 1.5, ax * 90, ay * 90);
+          this._damageEnemy(e, laserDmg, ax * 90, ay * 90);
           this._spawnParticles(e.x, e.y, '#ff4d6d', 4);
         }
       }
@@ -854,7 +859,7 @@ export class GameEngine {
           vx: ax * 520,
           vy: ay * 520,
           radius: 7,
-          damage: 2,
+          damage: 2 * weaponMult('slingshot'),
           fromPlayer: true,
           kind: 'pebble',
           life: 1.15
@@ -993,42 +998,62 @@ export class GameEngine {
       if (pk.kind === 'slingshot') {
         for (const p of players) {
           p.hasSlingshot = true;
+          p.weaponCounts = p.weaponCounts || {};
+          p.weaponCounts.slingshot = (p.weaponCounts.slingshot || 0) + 1;
           if (p === picker || p.weapon === 'punch') p.weapon = 'slingshot';
         }
+        const count = picker.weaponCounts.slingshot;
         this.ui.showToast(
-          players.length > 1
-            ? 'Vocês acharam um ESTILINGUE! (Q / 5 para trocar)'
-            : 'Você achou um ESTILINGUE! (Q para trocar)'
+          count > 1
+            ? `ESTILINGUE (${count})! +50% de dano!`
+            : players.length > 1
+              ? 'Vocês acharam um ESTILINGUE! (Q / 5 para trocar)'
+              : 'Você achou um ESTILINGUE! (Q para trocar)'
         );
       } else if (pk.kind === 'boleadeira') {
         for (const p of players) {
           p.hasBoleadeira = true;
+          p.weaponCounts = p.weaponCounts || {};
+          p.weaponCounts.boleadeira = (p.weaponCounts.boleadeira || 0) + 1;
           if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'boleadeira';
         }
+        const count = picker.weaponCounts.boleadeira;
         this.ui.showToast(
-          players.length > 1
-            ? 'Vocês acharam a BOLEADEIRA! Atira 3 pedras! (Q / 5)'
-            : 'Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)'
+          count > 1
+            ? `BOLEADEIRA (${count})! +50% de dano!`
+            : players.length > 1
+              ? 'Vocês acharam a BOLEADEIRA! Atira 3 pedras! (Q / 5)'
+              : 'Você achou a BOLEADEIRA! Atira 3 pedras! (Q para trocar)'
         );
       } else if (pk.kind === 'boomerang') {
         for (const p of players) {
           p.hasBoomerang = true;
+          p.weaponCounts = p.weaponCounts || {};
+          p.weaponCounts.boomerang = (p.weaponCounts.boomerang || 0) + 1;
           if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'boomerang';
         }
+        const count = picker.weaponCounts.boomerang;
         this.ui.showToast(
-          players.length > 1
-            ? 'Vocês acharam o BUMERANGUE! Ele vai e volta! (Q / 5)'
-            : 'Você achou o BUMERANGUE! Ele vai e volta! (Q para trocar)'
+          count > 1
+            ? `BUMERANGUE (${count})! +50% de dano!`
+            : players.length > 1
+              ? 'Vocês acharam o BUMERANGUE! Ele vai e volta! (Q / 5)'
+              : 'Você achou o BUMERANGUE! Ele vai e volta! (Q para trocar)'
         );
       } else if (pk.kind === 'laser') {
         for (const p of players) {
           p.hasLaser = true;
+          p.weaponCounts = p.weaponCounts || {};
+          p.weaponCounts.laser = (p.weaponCounts.laser || 0) + 1;
           if (p === picker || p.weapon === 'punch' || p.weapon === 'slingshot') p.weapon = 'laser';
         }
+        const count = picker.weaponCounts.laser;
         this.ui.showToast(
-          players.length > 1
-            ? 'Vocês acharam o LASER! Atravessa tudo! (Q / 5)'
-            : 'Você achou o LASER! Atravessa tudo! (Q para trocar)'
+          count > 1
+            ? `LASER (${count})! +50% de dano!`
+            : players.length > 1
+              ? 'Vocês acharam o LASER! Atravessa tudo! (Q / 5)'
+              : 'Você achou o LASER! Atravessa tudo! (Q para trocar)'
         );
       } else if (pk.kind === 'lava_bucket') {
         for (const p of players) {

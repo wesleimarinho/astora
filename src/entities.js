@@ -18,6 +18,13 @@ export function createPlayer(x, y, id = 1) {
     hasBoleadeira: false,
     hasBoomerang: false,
     hasLaser: false,
+    weaponCounts: {
+      punch: 1,
+      slingshot: 0,
+      boleadeira: 0,
+      boomerang: 0,
+      laser: 0
+    },
     hasLavaBucket: false,
     hasBabyFly: false,
     hasAlbinoCaterpillar: false,
