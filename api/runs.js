@@ -98,8 +98,19 @@ async function readBody(req) {
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    // checagem de saúde: confirma a conexão com o banco sem gravar nada
+    try {
+      const col = await getCollection();
+      const runs = await col.estimatedDocumentCount();
+      return res.status(200).json({ ok: true, db: DB_NAME, collection: COLLECTION, runs });
+    } catch (err) {
+      console.error('runs: checagem falhou', err.message);
+      return res.status(503).json({ ok: false, error: 'banco indisponível' });
+    }
+  }
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'use POST' });
   }
 

@@ -2,9 +2,6 @@
   "name": "astora",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=20"
-  },
   "dependencies": {
     "mongodb": "^6.12.0"
   }
