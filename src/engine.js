@@ -249,7 +249,8 @@ export class GameEngine {
       floatTexts: [],
       shake: 0,
       kills: 0,
-      roomsCleared: 0
+      roomsCleared: 0,
+      pickupLog: []
     };
 
     this.running = true;
@@ -999,6 +1000,12 @@ export class GameEngine {
       if (!picker) continue;
 
       sfx.pickup();
+      (this.state.pickupLog ||= []).push({
+        kind: pk.kind,
+        floor: this.state.floor,
+        room: room.title || null,
+        by: players.length > 1 ? picker.label || null : null
+      });
       if (pk.kind === 'slingshot') {
         for (const p of players) {
           p.hasSlingshot = true;

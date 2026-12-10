@@ -1,5 +1,6 @@
 import { SpriteBank } from './renderer.js';
 import { GameEngine } from './engine.js';
+import { RunLogger } from './runlog.js';
 
 const canvas = document.getElementById('game-canvas');
 const minimap = document.getElementById('minimap');
@@ -87,6 +88,7 @@ const ui = {
     syncTouchVisibility();
   },
   showEnd(title, desc, won) {
+    runLogger.end(won ? 'venceu' : 'morreu', won ? 'vitoria' : 'morte');
     endTitle.textContent = title;
     endTitle.style.color = won ? '#8ce99a' : '#ff7b72';
     endDesc.textContent = desc;
@@ -169,6 +171,29 @@ if (chkHdSprites) {
 const sprites = new SpriteBank();
 const engine = new GameEngine(canvas, minimap, sprites, ui);
 syncPcOnlyVisibility();
+
+// Registro de partidas no banco (via /api/runs)
+const runLogger = new RunLogger(engine, { isTouch: () => isTouchDevice });
+const startRunOriginal = engine.startNewRun.bind(engine);
+engine.startNewRun = (playerCount) => {
+  if (runLogger.active && engine.running && !engine.ended) {
+    runLogger.end('abandonou', 'nova_run');
+  }
+  startRunOriginal(playerCount);
+  runLogger.start();
+};
+
+window.addEventListener('pagehide', () => {
+  if (runLogger.active && engine.running && !engine.ended) {
+    runLogger.end('abandonou', 'fechou_pagina', { beacon: true });
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && engine.running && !engine.ended) {
+    runLogger.checkpoint();
+  }
+});
 
 sprites.load(savedHd).then(() => {
   engine.startLoop();
