@@ -32,6 +32,7 @@ export class Hud {
     this.bar("hp", me.hp, me.max_hp);
     this.bar("mana", me.mana, me.max_mana);
     this.bar("es", me.es, me.max_es);
+    $("mana-row").style.display = me.max_mana > 0 ? "" : "none";
     $("es-row").style.display = me.max_es > 0 ? "" : "none";
     this.deathOverlay.classList.toggle("hidden", !me.dead);
     if (this.touch) return;

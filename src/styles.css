@@ -103,6 +103,8 @@ body {
 .stick-label { font-size: 11px; letter-spacing: 0.7px; color: rgba(243, 234, 216, 0.75); font-weight: bold; text-shadow: 1px 1px 0 #0b0908; }
 
 @media (max-width: 768px) {
-  .hud-stats { width: 170px; }
+  .hud-stats { width: 150px; }
+  .hud-info { font-size: 11px; max-width: calc(100vw - 190px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud-info > div { overflow: hidden; text-overflow: ellipsis; }
   .skills { bottom: 160px; }
 }
