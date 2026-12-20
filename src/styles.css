@@ -108,3 +108,11 @@ body {
   .hud-info > div { overflow: hidden; text-overflow: ellipsis; }
   .skills { bottom: 160px; }
 }
+
+.skill-toggle {
+  font: inherit; font-size: 12px; font-weight: bold; color: #f3ead8;
+  background: #2a2320; border: 2px solid #e59a38; border-radius: 10px;
+  padding: 6px 12px; min-width: 110px; touch-action: none;
+  box-shadow: 2px 2px 0 #0b0908;
+}
+.skill-toggle.skill-2 { border-color: #ff7b72; background: #3a1f1c; }

@@ -51,7 +51,7 @@
         <div><strong>WASD</strong> — mover</div>
         <div><strong>Clique esquerdo / 1</strong> — Golpe (na direção do mouse)</div>
         <div><strong>Clique direito / 2</strong> — Bola de Fogo</div>
-        <div class="touch-only"><strong>Celular</strong> — analógico esq. move, dir. mira e ataca</div>
+        <div class="touch-only"><strong>Celular</strong> — analógico esq. move, dir. mira e ataca (botão acima troca Golpe / Bola de Fogo)</div>
       </div>
       <div class="menu-actions"><button id="btn-join" class="btn-primary" type="submit">Entrar</button></div>
       <p id="menu-status" class="menu-credits"></p>
@@ -65,8 +65,9 @@
       <span class="stick-label">MOVER</span>
     </div>
     <div class="stick-wrap">
-      <div id="stick-aim" class="stick-base stick-base-aim"><div class="stick-knob stick-knob-aim">🎯</div></div>
-      <span class="stick-label">MIRA / ATACAR</span>
+      <button id="btn-skill-toggle" class="skill-toggle" type="button" aria-label="Trocar skill da mira">Golpe</button>
+      <div id="stick-aim" class="stick-base stick-base-aim"><div class="stick-knob stick-knob-aim"></div></div>
+      <span id="aim-label" class="stick-label">MIRA / GOLPE</span>
     </div>
   </div>
 

@@ -25,6 +25,8 @@ let kbDir: number | null = null;
 let lastSentDir: number | null = null; // null = idle
 let touchMove = { active: false, dir: 0 };
 let touchAim = { active: false, dir: 0 };
+/** Skill disparada pelo analógico de mira (alternada pelo botão). */
+let touchSkill = 1;
 let lastAimSend = 0;
 
 const conn: Connection = new Connection({
@@ -101,6 +103,20 @@ if (isTouch) {
   new Stick(document.getElementById("stick-aim")!, document.querySelector("#stick-aim .stick-knob")!, (v) => {
     touchAim = { active: v.active, dir: v.dir };
   });
+  const btn = document.getElementById("btn-skill-toggle")!;
+  const label = document.getElementById("aim-label")!;
+  const skillName = (id: number): string => (id === 2 ? "Bola de Fogo" : "Golpe");
+  const syncSkillBtn = (): void => {
+    btn.textContent = skillName(touchSkill);
+    btn.classList.toggle("skill-2", touchSkill === 2);
+    label.textContent = `MIRA / ${skillName(touchSkill).toUpperCase()}`;
+  };
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    touchSkill = touchSkill === 1 ? 2 : 1;
+    syncSkillBtn();
+  });
+  syncSkillBtn();
 }
 
 void renderer.sprites.load();
@@ -111,7 +127,7 @@ function frame(now: number): void {
 
   if (touchAim.active && joined && now - lastAimSend > 250) {
     lastAimSend = now;
-    conn.sendAction({ kind: "skill", skill_id: 1, dir: touchAim.dir });
+    conn.sendAction({ kind: "skill", skill_id: touchSkill, dir: touchAim.dir });
   }
 
   if (state && joined) {
