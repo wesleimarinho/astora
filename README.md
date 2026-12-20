@@ -1,32 +1,30 @@
-# Astora (Prison Escape Roguelike)
+# Astora
 
-Jogo estilo *Binding of Isaac* com estética de traços mal desenhados à mão, mapa aleatório recriado a cada run, 4 tipos de salas/inimigos, itens de sorte (Estilingue e Balde de Lava) e Boss Mosca Gigante — com modelos 3D em Three.js que exportam spritesheets PNG programaticamente.
+Front-end do jogo Astora (Vite + TypeScript, Canvas 2D, sem framework). Fala por WebSocket com o
+[astora-server](https://github.com/wesleimarinho/astora-server) (Rust/axum), que é autoritativo.
 
-## Como Jogar (Zero Instalação)
+## Rodar
 
-1. Inicie o servidor local com PowerShell:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\serve.ps1
-   ```
-2. Abra no navegador (Edge/Chrome):
-   - **Jogo:** `http://127.0.0.1:4173/`
-   - **Estúdio 3D de Sprites:** `http://127.0.0.1:4173/tools/sprite-studio.html`
+```bash
+npm i
+# em outro terminal, o servidor (porta 3001):
+#   cd ../astora-server && cargo run --release --bin astora-server
+npm run dev        # http://localhost:5173
+```
+
+Outros scripts: `npm run build` (tsc + vite, saída em `dist/`), `npm run preview`, `npm test` (vitest).
+Teste de fumaça contra um server rodando: `node scripts/smoke.mjs [url]`.
+
+## Servidor
+
+A URL do WebSocket vem de `VITE_SERVER_URL` (default `ws://localhost:3001/ws`). O build de produção
+usa `.env.production`. O cliente acrescenta `?room=...&name=...`.
 
 ## Controles
 
-- **WASD**: Mover
-- **Setas ou Mouse**: Atacar (Soco inicial ou Estilingue)
-- **Q**: Trocar entre Soco e Estilingue (quando encontrado)
-- **R**: Gerar nova run com mapa aleatório
+- **WASD**: mover
+- **Clique esquerdo / tecla 1**: Golpe (na direção do mouse)
+- **Clique direito / tecla 2**: Bola de Fogo
+- **Celular**: analógico esquerdo move; direito mira e ataca (Golpe)
 
-## Inimigos, Itens e Boss
-
-- **4 Salas e Inimigos**:
-  - *Cela dos Ratos*: Rato de Cela (`rat`)
-  - *Poço de Mofo*: Gosma de Mofo (`slime`)
-  - *Ala dos Ossos*: Prisioneiro Esqueleto (`skeleton`)
-  - *Torre dos Morcegos*: Morcego da Masmorra (`bat`)
-- **Salas Secretas (Sorte)**:
-  - **Estilingue/Funda**: Ataque à distância com pedras.
-  - **Balde de Lava**: Deixa um rastro de lava por onde o menino anda, queimando inimigos.
-- **Boss**: **Mosca Gigante** (`boss_fly`).
+`public/sprites/` guarda os sprites; `api/` guarda as funções serverless do Vercel (registro de partidas).
