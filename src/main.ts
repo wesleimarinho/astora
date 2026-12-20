@@ -39,6 +39,7 @@ let mySpeed: number | null = null;
 let latestMe: PlayerSnapshot | null = null;
 let lastFrameTime = 0;
 let tickAcc = 0;
+let serverSupportsPred = true;
 
 function resetPredictor(): void {
   predictor = collisionMap ? new Predictor(collisionMap, tickRate) : null;
@@ -77,7 +78,9 @@ const conn: Connection = new Connection({
         buffer.push(msg, recv);
         renderer.effects.ingest(msg.players, msg.enemies, msg.events, recv);
         latestMe = msg.players.find((p) => p.id === myId) ?? null;
-        if (latestMe && predictor) predictor.onServerState(latestMe);
+        // server sem ack_ticks (versão antiga): sem replay a predição só atrapalha, então fica desligada
+        serverSupportsPred = !latestMe || latestMe.ack_ticks !== undefined;
+        if (latestMe && predictor && serverSupportsPred) predictor.onServerState(latestMe);
         break;
       case "stats":
         if (msg.net_id === myId && typeof msg.stats.move_speed === "number") {
@@ -170,7 +173,7 @@ function frame(now: number): void {
   const state = buffer.sample(now);
 
   let override: { x: number; y: number; facing: number; moving: boolean } | undefined;
-  if (predEnabled && predictor && predictor.ready && joined) {
+  if (predEnabled && serverSupportsPred && predictor && predictor.ready && joined) {
     tickAcc += dtMs;
     let n = 0;
     while (tickAcc >= predictor.tickMs) {
@@ -192,7 +195,7 @@ function frame(now: number): void {
   if (state && joined) {
     const me = state.latest.players.find((p) => p.id === myId);
     hud.update(me, tickRate, conn.rttMs, roomLabel);
-    hud.setPrediction(predEnabled && !!predictor, predictor?.lastError ?? 0);
+    hud.setPrediction(predEnabled && serverSupportsPred && !!predictor, predictor?.lastError ?? 0);
   }
   requestAnimationFrame(frame);
 }

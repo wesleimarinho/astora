@@ -103,6 +103,7 @@ export class Predictor {
     this.prevPos = { ...this.pos };
     this.pos = this.step(this.pos, rec);
     this.moving = rec.dir !== null && !rec.frozen;
+    if (this.moving) this.facing = rec.dir as number;
     this.clientTick++;
   }
 
