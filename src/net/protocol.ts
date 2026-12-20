@@ -44,6 +44,8 @@ export interface PlayerSnapshot {
   casting: CastingSnapshot | null;
   cooldowns: CooldownSnapshot[];
   last_seq: number;
+  /** Ticks simulados desde que last_seq foi processado (1 logo após processar). */
+  ack_ticks?: number;
   /** [skill_id, tick] */
   last_skill: [number, number] | null;
 }

@@ -25,6 +25,10 @@ export class Hud {
     document.querySelector<HTMLElement>(".skills")!.style.display = v ? "none" : "";
   }
 
+  setPrediction(on: boolean, errPx: number): void {
+    $("hud-pred").textContent = on ? `on · erro ${Math.round(errPx)}px` : "off";
+  }
+
   update(me: PlayerSnapshot | undefined, tickRate: number, rttMs: number | null, room: string): void {
     $("hud-room").textContent = room;
     $("hud-ping").textContent = rttMs === null ? "--" : `${Math.round(rttMs)} ms`;

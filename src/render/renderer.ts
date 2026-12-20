@@ -18,6 +18,14 @@ export function computeZoom(cssW: number, cssH: number): number {
   return Math.max(1.2, Math.min(2.6, Math.min(cssW, cssH) / 340));
 }
 
+/** Posição/orientação do jogador local vindas da predição. */
+export interface LocalOverride {
+  x: number;
+  y: number;
+  facing: number;
+  moving: boolean;
+}
+
 export class Renderer {
   readonly effects = new Effects(100);
   readonly sprites = new SpriteBank();
@@ -55,7 +63,12 @@ export class Renderer {
   }
 
   /** Posição interpolada do jogador local (null se ainda não existe). */
-  draw(state: InterpolatedState | null, myId: number | null, now: number): { x: number; y: number } | null {
+  draw(
+    state: InterpolatedState | null,
+    myId: number | null,
+    now: number,
+    localOverride?: LocalOverride,
+  ): { x: number; y: number } | null {
     const ctx = this.ctx;
     const dpr = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -67,9 +80,13 @@ export class Renderer {
     if (state) {
       const mine = state.players.find((p) => p.id === myId);
       if (mine) {
-        me = { x: mine.x, y: mine.y };
-        this.camera.x = mine.x;
-        this.camera.y = mine.y;
+        if (localOverride && !mine.dead) {
+          me = { x: localOverride.x, y: localOverride.y };
+        } else {
+          me = { x: mine.x, y: mine.y };
+        }
+        this.camera.x = me.x;
+        this.camera.y = me.y;
       }
     }
 
@@ -98,8 +115,12 @@ export class Renderer {
     for (const e of state.enemies) {
       items.push({ y: e.y, draw: () => this.drawEnemy(e, now, timeSec) });
     }
-    for (const p of state.players) {
-      items.push({ y: p.y, draw: () => this.drawPlayer(p, p.id === myId, now, timeSec) });
+    for (const p0 of state.players) {
+      const p =
+        localOverride && p0.id === myId && !p0.dead
+          ? { ...p0, x: localOverride.x, y: localOverride.y, facing: localOverride.facing, moving: localOverride.moving }
+          : p0;
+      items.push({ y: p.y, draw: () => this.drawPlayer(p, p.id === myId, now, timeSec, p !== p0) });
     }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
@@ -168,10 +189,11 @@ export class Renderer {
     }
   }
 
-  private drawPlayer(p: InterpolatedState["players"][number], mine: boolean, now: number, timeSec: number): void {
+  private drawPlayer(p: InterpolatedState["players"][number], mine: boolean, now: number, timeSec: number, predicted = false): void {
     const ctx = this.ctx;
     const r = 18;
-    const moving = p.moving || this.isMoving(p.id, p.x, p.y, now);
+    // com predição, "moving" vem do preditor (o heurístico de posição jitteraria com a correção)
+    const moving = predicted ? p.moving : p.moving || this.isMoving(p.id, p.x, p.y, now);
     const flashing = (this.flashUntil.get(p.id) ?? 0) > now;
     const skillId = flashing && p.last_skill ? p.last_skill[0] : null;
     ctx.globalAlpha = p.dead ? 0.35 : 1;

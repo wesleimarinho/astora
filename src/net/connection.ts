@@ -24,6 +24,9 @@ export class Connection {
   private attempts = 0;
   private wanted = false;
   private url = "";
+  get currentSeq(): number {
+    return this.seq;
+  }
   rttMs: number | null = null;
   state: ConnState = "idle";
 
@@ -108,8 +111,10 @@ export class Connection {
     this.send({ type: "ping", ts: this.pingTs });
   }
 
-  sendAction(action: ClientAction): void {
+  /** Envia a ação e devolve o seq usado. */
+  sendAction(action: ClientAction): number {
     this.seq += 1;
     this.send({ type: "input", seq: this.seq, action });
+    return this.seq;
   }
 }

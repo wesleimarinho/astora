@@ -4,8 +4,10 @@ import { attachMouse } from "./input/mouse";
 import { quantizeDir, Stick } from "./input/touch";
 import { Connection } from "./net/connection";
 import { SnapshotBuffer } from "./net/interpolation";
-import type { ServerMessage } from "./net/protocol";
+import type { PlayerSnapshot, ServerMessage } from "./net/protocol";
 import { Renderer, screenToWorld } from "./render/renderer";
+import { CollisionMap } from "./sim/collision";
+import { Predictor } from "./sim/prediction";
 import { Hud } from "./ui/hud";
 import { initMenu } from "./ui/menu";
 
@@ -29,6 +31,25 @@ let touchAim = { active: false, dir: 0 };
 let touchSkill = 1;
 let lastAimSend = 0;
 
+// Predição do jogador local (desligada com ?pred=0; tecla P alterna em runtime)
+let predEnabled = new URLSearchParams(location.search).get("pred") !== "0";
+let predictor: Predictor | null = null;
+let collisionMap: CollisionMap | null = null;
+let mySpeed: number | null = null;
+let latestMe: PlayerSnapshot | null = null;
+let lastFrameTime = 0;
+let tickAcc = 0;
+
+function resetPredictor(): void {
+  predictor = collisionMap ? new Predictor(collisionMap, tickRate) : null;
+  if (predictor) {
+    if (mySpeed !== null) predictor.setMoveSpeed(mySpeed);
+    predictor.setMove(lastSentDir, conn.currentSeq);
+    if (latestMe) predictor.onServerState(latestMe);
+  }
+  tickAcc = 0;
+}
+
 const conn: Connection = new Connection({
   onState(state) {
     if (state === "reconnecting") hud.setBanner("Reconectando...");
@@ -45,6 +66,9 @@ const conn: Connection = new Connection({
         buffer.clear();
         renderer.effects.clear();
         renderer.setMap(msg.map);
+        collisionMap = new CollisionMap(msg.map);
+        latestMe = null;
+        resetPredictor();
         joined = true;
         menu.hide();
         hud.show();
@@ -52,6 +76,14 @@ const conn: Connection = new Connection({
       case "snapshot":
         buffer.push(msg, recv);
         renderer.effects.ingest(msg.players, msg.enemies, msg.events, recv);
+        latestMe = msg.players.find((p) => p.id === myId) ?? null;
+        if (latestMe && predictor) predictor.onServerState(latestMe);
+        break;
+      case "stats":
+        if (msg.net_id === myId && typeof msg.stats.move_speed === "number") {
+          mySpeed = msg.stats.move_speed;
+          predictor?.setMoveSpeed(mySpeed);
+        }
         break;
       default:
         break;
@@ -70,13 +102,19 @@ function syncMove(): void {
   const d = effectiveDir();
   if (d === lastSentDir) return;
   lastSentDir = d;
-  conn.sendAction(d === null ? { kind: "idle" } : { kind: "move", dir: d });
+  const seq = conn.sendAction(d === null ? { kind: "idle" } : { kind: "move", dir: d });
+  predictor?.setMove(d, seq);
+}
+
+function sendSkill(skillId: number, dir: number): void {
+  const seq = conn.sendAction({ kind: "skill", skill_id: skillId, dir });
+  predictor?.useSkill(skillId, dir, seq);
 }
 
 function skillToMouse(skillId: number, cssX: number, cssY: number): void {
   if (!joined || !myPos) return;
   const w = screenToWorld(renderer.camera, renderer.cssW, renderer.cssH, cssX, cssY);
-  conn.sendAction({ kind: "skill", skill_id: skillId, dir: Math.atan2(w.y - myPos.y, w.x - myPos.x) });
+  sendSkill(skillId, Math.atan2(w.y - myPos.y, w.x - myPos.x));
 }
 
 attachKeyboard({
@@ -85,6 +123,11 @@ attachKeyboard({
     if (joined) syncMove();
   },
   onSkillKey: (id) => skillToMouse(id, mouseCss.x, mouseCss.y),
+  onTogglePrediction() {
+    predEnabled = !predEnabled;
+    if (predEnabled) resetPredictor();
+    else predictor = null;
+  },
 });
 attachMouse(canvas, {
   onMove(x, y) {
@@ -122,17 +165,34 @@ if (isTouch) {
 void renderer.sprites.load();
 
 function frame(now: number): void {
+  const dtMs = lastFrameTime ? Math.min(now - lastFrameTime, 250) : 0;
+  lastFrameTime = now;
   const state = buffer.sample(now);
-  myPos = renderer.draw(state, myId, now);
+
+  let override: { x: number; y: number; facing: number; moving: boolean } | undefined;
+  if (predEnabled && predictor && predictor.ready && joined) {
+    tickAcc += dtMs;
+    let n = 0;
+    while (tickAcc >= predictor.tickMs) {
+      if (n < 5) predictor.tick();
+      n++;
+      tickAcc -= predictor.tickMs;
+    }
+    if (n > 5) tickAcc = 0; // descarta o excesso de catch-up
+    const rp = predictor.renderPos(tickAcc / predictor.tickMs, dtMs);
+    override = { x: rp.x, y: rp.y, facing: predictor.facing, moving: predictor.moving };
+  }
+  myPos = renderer.draw(state, myId, now, override);
 
   if (touchAim.active && joined && now - lastAimSend > 250) {
     lastAimSend = now;
-    conn.sendAction({ kind: "skill", skill_id: touchSkill, dir: touchAim.dir });
+    sendSkill(touchSkill, touchAim.dir);
   }
 
   if (state && joined) {
     const me = state.latest.players.find((p) => p.id === myId);
     hud.update(me, tickRate, conn.rttMs, roomLabel);
+    hud.setPrediction(predEnabled && !!predictor, predictor?.lastError ?? 0);
   }
   requestAnimationFrame(frame);
 }

@@ -13,6 +13,7 @@ export function keysToDir(keys: ReadonlySet<string>): number | null {
 export interface KeyboardHandlers {
   onDir(dir: number | null): void;
   onSkillKey(skillId: number): void;
+  onTogglePrediction?(): void;
 }
 
 export function attachKeyboard(h: KeyboardHandlers): () => void {
@@ -27,6 +28,7 @@ export function attachKeyboard(h: KeyboardHandlers): () => void {
     if (e.code.startsWith("Arrow")) e.preventDefault();
     if (!e.repeat && e.code === "Digit1") h.onSkillKey(1);
     if (!e.repeat && e.code === "Digit2") h.onSkillKey(2);
+    if (!e.repeat && e.code === "KeyP") h.onTogglePrediction?.();
     if (!keys.has(e.code)) {
       keys.add(e.code);
       emit();
